@@ -1,0 +1,418 @@
+# GRADUATE: Database Architecture V1.2
+
+**Status:** `DRAFT`. The model below is a design. No table is `IMPLEMENTED`. The SQL is illustrative and must be reviewed before any migration is written from it. Nothing here has been run against a database.
+
+Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [SECURITY_MODEL.md](SECURITY_MODEL.md) · [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [PRODUCT_SPEC.md](../product/PRODUCT_SPEC.md)
+
+## 1. Overview
+
+The model has 16 tables. Each table is introduced in the phase that creates it (see [the migration plan](../migrations/MIGRATION_PLAN_V1.0.md#phase-table)).
+
+| # | Table | Phase | Purpose |
+|---|---|---|---|
+| 1 | `owners` | 1 | Owner profile linked to Supabase Auth |
+| 2 | `invitations` | 1 | Invitation, Draft content, lifecycle state |
+| 3 | `invitation_versions` | 2 | Immutable publish snapshots |
+| 4 | `invitation_version_assets` | 2 | Assets referenced by a version |
+| 5 | `guests` | 3 | Guest accounts |
+| 6 | `guest_sessions` | 3 | Hashed session tokens |
+| 7 | `graduate_albums` | 4 | One Album per Invitation |
+| 8 | `graduate_media` | 4 | Album media |
+| 9 | `guest_album_progress` | 4 | Per-Guest playback position |
+| 10 | `rsvp_responses` | 5 | Current RSVP per Guest |
+| 11 | `rsvp_history` | 5 | Append-only RSVP change log |
+| 12 | `guestbook_messages` | 5 | Guestbook messages |
+| 13 | `shared_memory_submissions` | 6 | Guest submissions for Shared Memories |
+| 14 | `shared_memory_media` | 6 | Files in a submission |
+| 15 | `invitation_assets` | 2 | Uploaded asset metadata |
+| 16 | `notifications` | 5 | Owner notifications |
+
+## 2. Entity relationships
+
+```mermaid
+erDiagram
+    OWNERS ||--o{ INVITATIONS : owns
+    INVITATIONS ||--o{ INVITATION_VERSIONS : snapshots
+    INVITATIONS ||--o{ INVITATION_ASSETS : has
+    INVITATION_VERSIONS ||--o{ INVITATION_VERSION_ASSETS : references
+    INVITATION_ASSETS ||--o{ INVITATION_VERSION_ASSETS : referenced_by
+    INVITATIONS ||--o{ GUESTS : hosts
+    GUESTS ||--o{ GUEST_SESSIONS : opens
+    INVITATIONS ||--|| GRADUATE_ALBUMS : has
+    GRADUATE_ALBUMS ||--o{ GRADUATE_MEDIA : contains
+    GUESTS ||--o| GUEST_ALBUM_PROGRESS : tracks
+    GUESTS ||--o| RSVP_RESPONSES : answers
+    RSVP_RESPONSES ||--o{ RSVP_HISTORY : logs
+    GUESTS ||--o| GUESTBOOK_MESSAGES : writes
+    INVITATIONS ||--o{ SHARED_MEMORY_SUBMISSIONS : receives
+    SHARED_MEMORY_SUBMISSIONS ||--o{ SHARED_MEMORY_MEDIA : contains
+    OWNERS ||--o{ NOTIFICATIONS : receives
+```
+
+The diagram is a logical summary. Composite keys and foreign keys are described in section 4.
+
+## 3. Table definitions
+
+Types and constraints are a design. Column names are the ones used in the brief where it names them.
+
+### 3.1 `owners` (Phase 1)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | Default `gen_random_uuid()` |
+| `auth_user_id` | `uuid` UNIQUE NOT NULL | Reference to the Supabase Auth user `DRAFT` |
+| `display_name` | `text` | |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL | UTC |
+
+### 3.2 `invitations` (Phase 1)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `owner_id` | `uuid` NOT NULL FK `owners(id)` | |
+| `status` | `text` NOT NULL | CHECK in `draft`, `published`, `keepsake`, `closed` |
+| `closed_from_status` | `text` NULL | CHECK in `published`, `keepsake`; must be NULL unless `status = 'closed'` |
+| `published_version_id` | `uuid` NULL | Composite FK added in Phase 2 (see section 4.3) |
+| `draft_content` | `jsonb` NOT NULL | Draft stored separately from versions |
+| `draft_revision` | `bigint` NOT NULL DEFAULT 0 | Incremented on each successful Draft save |
+| `event_date` | `date` | Graduation date in the event timezone `DRAFT` |
+| `event_timezone` | `text` NOT NULL | IANA name, for example `Asia/Ho_Chi_Minh` |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL | |
+
+Constraints `DRAFT`:
+
+- `UNIQUE (id, owner_id)`, used as the target for composite foreign keys that must prove ownership.
+- `CHECK ((status = 'closed') = (closed_from_status IS NOT NULL))`.
+- A Draft cannot become `closed`. This is enforced by the status transition function, not by a column CHECK.
+- `event_timezone` must be a valid IANA zone. The check is a validation trigger against the timezone catalogue, because a CHECK cannot express it.
+
+### 3.3 `invitation_versions` (Phase 2)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL FK `invitations(id)` | |
+| `version_number` | `integer` NOT NULL | `UNIQUE (invitation_id, version_number)` |
+| `content` | `jsonb` NOT NULL | Snapshot of Invitation content, including A Little Message reference |
+| `restored_from_version_id` | `uuid` NULL | Set when this version was created by restore |
+| `created_by_owner_id` | `uuid` NOT NULL FK `owners(id)` | |
+| `created_at` | `timestamptz` NOT NULL | |
+
+Constraints `DRAFT`:
+
+- `UNIQUE (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, restored_from_version_id) REFERENCES invitation_versions (invitation_id, id)`.
+- Immutability: a trigger rejects `UPDATE` and `DELETE` on this table.
+
+### 3.4 `invitation_assets` (Phase 2)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL FK | |
+| `kind` | `text` NOT NULL | Values to be confirmed; for example `image`, `video`, `audio` `OPEN QUESTION` |
+| `storage_bucket` / `storage_path` | `text` NOT NULL | Path scoped by Invitation ID |
+| `mime_type` / `byte_size` | `text` / `bigint` | No limits set (upload limits are `OPEN QUESTION`) |
+| `deletion_status` | `text` NOT NULL DEFAULT `'none'` | See section 5 |
+| `deleted_at` | `timestamptz` NULL | |
+| `created_at` | `timestamptz` NOT NULL | |
+
+Constraints `DRAFT`: `UNIQUE (invitation_id, id)`.
+
+### 3.5 `invitation_version_assets` (Phase 2)
+
+| Column | Type | Notes |
+|---|---|---|
+| `invitation_id` | `uuid` NOT NULL | |
+| `version_id` | `uuid` NOT NULL | |
+| `asset_id` | `uuid` NOT NULL | |
+
+- PK `(version_id, asset_id)`.
+- `FOREIGN KEY (invitation_id, version_id) REFERENCES invitation_versions (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, asset_id) REFERENCES invitation_assets (invitation_id, id) ON DELETE RESTRICT`.
+
+An asset referenced by any version cannot be removed. This implements the confirmed rule that assets used by an old version remain available.
+
+### 3.6 `guests` (Phase 3)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL FK `invitations(id)` | |
+| `name` | `text` NOT NULL | Display name |
+| `normalized_name` | `text` NOT NULL | Normalization rule `OPEN QUESTION` |
+| `password_hash` | `text` NOT NULL | Argon2id is `PROPOSED`; see [SECURITY_MODEL.md](SECURITY_MODEL.md#51-password-hashing) |
+| `status` | `text` NOT NULL | CHECK in `active`, `locked`, `deleted` |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL | |
+
+Constraints `DRAFT`:
+
+- `UNIQUE (invitation_id, id)`, for composite foreign keys.
+- Name uniqueness within an Invitation. Two variants are sketched, and the choice depends on the `OPEN QUESTION` about name reuse:
+
+```sql
+-- DRAFT / PROPOSED: name uniqueness that ignores deleted Guests
+CREATE UNIQUE INDEX uq_guests_active_name
+    ON public.guests (invitation_id, normalized_name)
+    WHERE status <> 'deleted';
+```
+
+If the Owner decides that deleted names cannot be reused, the index must drop the `WHERE` clause. Do not choose until the decision is recorded.
+
+### 3.7 `guest_sessions` (Phase 3)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL | |
+| `guest_id` | `uuid` NOT NULL | |
+| `token_hash` | `text` NOT NULL UNIQUE | Only the hash is stored; raw tokens are never stored |
+| `created_at` | `timestamptz` NOT NULL | |
+| `expires_at` | `timestamptz` NOT NULL | Duration is `OPEN QUESTION` (1, 7 or 30 days) |
+| `revoked_at` | `timestamptz` NULL | |
+
+`FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
+
+### 3.8 `graduate_albums` (Phase 4)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL UNIQUE | One Album per Invitation |
+| `title` / `introduction` | `text` | |
+| `cover_media_id` | `uuid` NULL | Circular reference, see section 4.4 |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL | |
+
+### 3.9 `graduate_media` (Phase 4)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` | `uuid` NOT NULL | |
+| `album_id` | `uuid` NOT NULL | |
+| `media_type` | `text` NOT NULL | `image` or `video` |
+| `processing_status` | `text` NOT NULL | Includes `ready`; full set `DRAFT` |
+| `sort_order` | `integer` NOT NULL | Reorder must be safe |
+| `duration_ms` | `integer` NULL | Required for ready videos |
+| `edit_spec` | `jsonb` NOT NULL DEFAULT `'{}'` | Crop, rotate, trim, thumbnail; original is never changed |
+| `original_storage_path` / `display_storage_path` | `text` | Originals are private |
+| `deletion_status` / `deleted_at` | | See section 5 |
+
+Constraints `DRAFT`:
+
+- `UNIQUE (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, album_id) REFERENCES graduate_albums (invitation_id, id)`. `graduate_albums` must therefore also declare `UNIQUE (invitation_id, id)`, in addition to its one-album-per-Invitation constraint on `invitation_id`.
+- `UNIQUE (album_id, sort_order) DEFERRABLE INITIALLY DEFERRED`, so that a reorder can run in one transaction.
+- `CHECK (media_type <> 'video' OR processing_status <> 'ready' OR duration_ms IS NOT NULL)`.
+- The cover must be an image, ready and not deleted. This is validated in the transaction that sets the cover (Phase 4).
+
+### 3.10 `guest_album_progress` (Phase 4)
+
+| Column | Type | Notes |
+|---|---|---|
+| `invitation_id` | `uuid` NOT NULL | |
+| `guest_id` | `uuid` NOT NULL | |
+| `current_media_id` | `uuid` NULL | |
+| `video_position_ms` | `integer` NOT NULL DEFAULT 0 | |
+| `auto_advance` | `boolean` NOT NULL DEFAULT false | |
+| `updated_at` | `timestamptz` NOT NULL | |
+
+- PK `(invitation_id, guest_id)`: one progress row per Guest and Invitation.
+- `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, current_media_id) REFERENCES graduate_media (invitation_id, id)`.
+- `CHECK (current_media_id IS NOT NULL OR video_position_ms = 0)`.
+
+### 3.11 `rsvp_responses` (Phase 5)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` / `guest_id` | `uuid` NOT NULL | |
+| `response` | `text` NOT NULL | CHECK in `attending`, `not_attending`, `maybe` |
+| `updated_at` | `timestamptz` NOT NULL | |
+
+- `UNIQUE (invitation_id, guest_id)`: one current response per Guest and Invitation.
+- `UNIQUE (invitation_id, id)` and `UNIQUE (id, guest_id)`, used by history.
+- `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
+
+### 3.12 `rsvp_history` (Phase 5)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` / `rsvp_response_id` / `guest_id` | `uuid` NOT NULL | |
+| `previous_response` / `new_response` | `text` | |
+| `changed_at` | `timestamptz` NOT NULL | |
+
+- `FOREIGN KEY (invitation_id, rsvp_response_id) REFERENCES rsvp_responses (invitation_id, id)`.
+- `FOREIGN KEY (rsvp_response_id, guest_id) REFERENCES rsvp_responses (id, guest_id)`. This proves the Guest matches the response.
+- Append-only: a trigger rejects `UPDATE` and `DELETE`.
+
+### 3.13 `guestbook_messages` (Phase 5)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` / `guest_id` | `uuid` NOT NULL | |
+| `body` | `text` NOT NULL | CHECK `char_length(body) BETWEEN 1 AND 500` |
+| `status` | `text` NOT NULL | CHECK in `pending`, `approved`, `hidden`, `deleted` |
+| `is_pinned` | `boolean` NOT NULL DEFAULT false | Pinning rules `OPEN QUESTION` |
+| `created_at` / `updated_at` | `timestamptz` NOT NULL | |
+
+Constraints:
+
+```sql
+-- CONFIRMED in the product brief
+CREATE UNIQUE INDEX uq_guestbook_active_guest
+ON public.guestbook_messages (invitation_id, guest_id)
+WHERE status <> 'deleted';
+```
+
+`hidden` is not `deleted`, so a hidden message still blocks a new one, as the product rules require. `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
+
+The `rejected` status is not added, per the confirmed decision.
+
+### 3.14 `shared_memory_submissions` (Phase 6)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` / `guest_id` | `uuid` NOT NULL | |
+| `status` | `text` NOT NULL | `pending`, `approved`, `rejected` confirmed; `withdrawn` and `deleted` `PROPOSED` |
+| `consent_given_at` | `timestamptz` NOT NULL | Consent is required before submission |
+| `rejection_reason` | `text` NULL | Required when rejected |
+| `reviewed_by_owner_id` | `uuid` NULL | Must belong to the Invitation's owner |
+| `reviewed_at` / `created_at` | `timestamptz` | |
+| `sort_order` | `integer` NULL | Ordering of approved content |
+
+Constraints `DRAFT`:
+
+- `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, reviewed_by_owner_id) REFERENCES invitations (id, owner_id)`. This is how the confirmed rule is enforced: the reviewer must be the owner of the same Invitation. A reviewer who owns a different Invitation fails the key check.
+- `UNIQUE (invitation_id, id)`.
+
+### 3.15 `shared_memory_media` (Phase 6)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `invitation_id` / `submission_id` | `uuid` NOT NULL | |
+| `media_type` | `text` NOT NULL | `image` or `video` |
+| `storage_path` | `text` NOT NULL | Private bucket `shared-memories` |
+| `mime_type` / `byte_size` | | Validation limits `OPEN QUESTION` |
+| `sort_order` | `integer` NOT NULL | |
+| `deletion_status` / `deleted_at` | | See section 5 |
+
+`FOREIGN KEY (invitation_id, submission_id) REFERENCES shared_memory_submissions (invitation_id, id)`.
+
+### 3.16 `notifications` (Phase 5)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `owner_id` / `invitation_id` | `uuid` NOT NULL | |
+| `type` | `text` NOT NULL | Event types `OPEN QUESTION` |
+| `payload` | `jsonb` NOT NULL DEFAULT `'{}'` | Must not contain secrets or raw tokens |
+| `dedupe_key` | `text` NOT NULL UNIQUE | Idempotency for retries |
+| `read_at` | `timestamptz` NULL | |
+| `created_at` | `timestamptz` NOT NULL | |
+
+`FOREIGN KEY (invitation_id, owner_id) REFERENCES invitations (id, owner_id)`.
+
+## 4. Relational integrity rules
+
+### 4.1 Composite foreign keys
+
+Every table that references a child of an Invitation carries `invitation_id` and uses a composite foreign key with the parent's `(invitation_id, id)`. This prevents a row from pointing at data in another Invitation, which is the core cross-Invitation rule. `DRAFT`
+
+### 4.2 Ownership keys
+
+`invitations` has `UNIQUE (id, owner_id)`. Tables that record an owner's action on an Invitation use `(invitation_id, owner_id)` against it.
+
+### 4.3 `published_version_id`
+
+Added in Phase 2 after `invitation_versions` exists, to avoid a circular create order:
+
+```sql
+-- DRAFT: Phase 2
+ALTER TABLE public.invitations
+  ADD CONSTRAINT fk_invitations_published_version
+  FOREIGN KEY (id, published_version_id)
+  REFERENCES public.invitation_versions (invitation_id, id);
+```
+
+`published_version_id` is `NULL` until the first publish. The composite key guarantees that the version belongs to the same Invitation.
+
+### 4.4 Circular reference between `graduate_albums` and `graduate_media`
+
+`graduate_albums.cover_media_id` references `graduate_media`, and `graduate_media.album_id` references `graduate_albums`. The circle is broken by:
+
+1. Creating both tables without the cover constraint.
+2. Adding the constraint as `DEFERRABLE INITIALLY DEFERRED` so that the album and its first media can be created in one transaction.
+
+```sql
+-- DRAFT: Phase 4
+ALTER TABLE public.graduate_albums
+  ADD CONSTRAINT fk_albums_cover_media
+  FOREIGN KEY (invitation_id, cover_media_id)
+  REFERENCES public.graduate_media (invitation_id, id)
+  DEFERRABLE INITIALLY DEFERRED;
+```
+
+Cover validation (image, ready, not deleted) is enforced in the transaction that sets the cover.
+
+### 4.5 Append-only and immutable tables
+
+`invitation_versions` and `rsvp_history` reject `UPDATE` and `DELETE` through triggers. Corrections are made by new rows. `DRAFT`
+
+## 5. Two-phase deletion for media
+
+Database records and Storage files do not share one transaction, so a record cannot be deleted before its file. The process is:
+
+| Step | Database change | Storage action |
+|---|---|---|
+| 1 | `deletion_status = 'pending'` | none |
+| 2 | none | delete the file(s) |
+| 3 | `deletion_status = 'completed'`, `deleted_at = now()` | none |
+| On error | `deletion_status = 'failed'` | retry from step 2 |
+
+A retry job picks up `pending` and `failed` rows. Asset rows referenced by an immutable version (`invitation_version_assets`) are never deleted, per section 3.5. `DRAFT`
+
+## 6. Draft revision
+
+`draft_revision` is a `bigint` NOT NULL DEFAULT 0 on `invitations`.
+
+- Each successful Draft save increments it.
+- A Draft save or Publish supplies the revision the editor loaded. The update runs as `UPDATE ... WHERE id = $1 AND draft_revision = $2`.
+- Zero rows updated means the editor is stale; the request is rejected.
+
+```sql
+-- DRAFT: illustrative Draft save
+UPDATE public.invitations
+SET draft_content = $3,
+    draft_revision = draft_revision + 1,
+    updated_at = now()
+WHERE id = $1
+  AND draft_revision = $2;
+```
+
+## 7. Album progress fallback
+
+When the current media is deleted, the server selects the nearest valid media in the same Album and Invitation, where valid means `processing_status = 'ready'` and not deleted. Distance is measured by `sort_order`. On a tie, the media after the deleted one wins. If none exists, `current_media_id` is set to NULL and `video_position_ms` to 0. `CONFIRMED` rule; `DRAFT` implementation.
+
+## 8. Timestamps and identifiers
+
+- Primary keys are `uuid`.
+- All timestamps are `timestamptz` in UTC.
+- `event_timezone` stores the IANA name. Countdown calculations convert to that zone at read time.
+
+## 9. Open items
+
+| Item | Status |
+|---|---|
+| Guest name reuse after deletion | `OPEN QUESTION` |
+| Session duration and storage | `OPEN QUESTION` |
+| Guestbook Owner delete state and restore target | `OPEN QUESTION` |
+| Upload size, count, MIME and duration limits | `OPEN QUESTION` |
+| Shared Memories page layout rules | `OPEN QUESTION` |
+| Withdrawn and Deleted shared-memory statuses | `PROPOSED` |
