@@ -12,7 +12,7 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [DATA
 - Composite foreign key for `published_version_id`.
 - Draft save with `draft_revision`.
 - Publish, version history view, and restore (which creates a new version).
-- Status transitions, including the rule that a Draft cannot be closed.
+- Full status transition function: publish, keepsake, close and reopen. The rule that a Draft cannot be closed is already enforced in Phase 1 by `private.guard_invitation_status()`. Phase 2 extends that guard and does not introduce the rule.
 - Two-phase deletion for assets, in the design only where no version references them.
 
 Out of scope: Album, Guests, RSVP, Guestbook, Shared Memories.
@@ -22,12 +22,14 @@ Out of scope: Album, Guests, RSVP, Guestbook, Shared Memories.
 - Phase 1 complete and tests passed.
 - Owner has confirmed AD-02 (immutable snapshots) and AD-04 (`invitation_only` restore). Both are `CONFIRMED`.
 - The meaning of `invitation_only` beyond the confirmed rule is `OPEN QUESTION` (ADR-OQ-14). Restore must be implemented to the confirmed rule only.
+- The Phase 1 guard `private.guard_invitation_status()` exists, and P1-16, P1-27 and P1-28 pass. Phase 2 extends the guard and must not remove or weaken it.
 
 ## 3. Files and tables affected
 
 - New tables: `invitation_assets`, `invitation_versions`, `invitation_version_assets`.
 - Altered: `invitations` (adds the composite FK on `published_version_id`).
 - Functions: Draft save, publish, restore, status transition (Edge Function plus SQL where transactional).
+- Extends `private.guard_invitation_status()` from Phase 1 with `CREATE OR REPLACE`, keeping every Phase 1 check. The Phase 1 SQL is defined in [PHASE_0_1.md](PHASE_0_1.md#15-sql-design) and is not repeated here.
 
 ## 4. SQL design (DRAFT)
 
@@ -80,7 +82,7 @@ ALTER TABLE public.invitations
 
 -- Immutability for versions
 CREATE OR REPLACE FUNCTION private.reject_mutation()
-RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
   RAISE EXCEPTION 'row is immutable';
 END;
@@ -117,7 +119,7 @@ Notes on the outline:
 Confirmed rules to implement:
 
 - Draft is visible only to the Owner. `CONFIRMED`
-- A Draft cannot be closed. `CONFIRMED`
+- A Draft cannot be closed. `CONFIRMED`. Enforced from Phase 1 by the guard (P1-16). Phase 2 keeps it.
 - `closed_from_status` is set only when closing from `published` or `keepsake`. `CONFIRMED`
 - Reopen returns to the stored `closed_from_status`. `CONFIRMED`
 - Invitations are not auto-expired or auto-deleted. `CONFIRMED`
@@ -131,7 +133,12 @@ keepsake   -> published, closed    (publish-back, close)
 closed     -> closed_from_status   (reopen)
 ```
 
-Any other transition is rejected.
+Any other transition is rejected by the Phase 2 transition function.
+
+Responsibility split:
+
+- Phase 1 guard (`guard_invitation_status`): blocks Draft-to-Closed, and blocks closing with a `closed_from_status` that differs from the prior status.
+- Phase 2 transition function: owns publish, keepsake, reopen, and rejects every transition not listed above. It relies on the Phase 1 guard and does not weaken it.
 
 ## 8. Test cases
 
@@ -149,11 +156,12 @@ Any other transition is rejected.
 | P2-10 | Delete an asset referenced by a version | Rejected by `ON DELETE RESTRICT` |
 | P2-11 | Asset IDs in version JSON that do not exist in `invitation_assets` | Publish rejected by Edge Function |
 | P2-12 | Self-reference: restore pointing to a version of another Invitation | Rejected by composite FK |
-| P2-13 | Close a Draft | Rejected |
+| P2-13 | Close a Draft, through the transition function | Rejected. Regression check that the Phase 1 guard still applies; P1-16 is the primary test |
 | P2-14 | Close a published Invitation, then reopen | Returns to `published` |
 | P2-15 | Close a keepsake Invitation, then reopen | Returns to `keepsake` |
 | P2-16 | Closing does not delete any data | Row counts unchanged after close |
 | P2-17 | Keepsake invitation can still be published back | Succeeds per transition table |
+| P2-18 | Attempt an unlisted transition through the function, for example `draft` to `keepsake` | Rejected by the Phase 2 transition function |
 
 ## 9. Acceptance criteria
 

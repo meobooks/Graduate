@@ -60,7 +60,7 @@ Types and constraints are a design. Column names are the ones used in the brief 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `uuid` PK | Default `gen_random_uuid()` |
-| `auth_user_id` | `uuid` UNIQUE NOT NULL | Reference to the Supabase Auth user `DRAFT` |
+| `auth_user_id` | `uuid` UNIQUE NOT NULL, FK `auth.users(id)` `ON DELETE RESTRICT` | Link to the Supabase Auth user. Design only: `PROPOSED`, not deployed |
 | `display_name` | `text` | |
 | `created_at` / `updated_at` | `timestamptz` NOT NULL | UTC |
 
@@ -73,8 +73,8 @@ Types and constraints are a design. Column names are the ones used in the brief 
 | `status` | `text` NOT NULL | CHECK in `draft`, `published`, `keepsake`, `closed` |
 | `closed_from_status` | `text` NULL | CHECK in `published`, `keepsake`; must be NULL unless `status = 'closed'` |
 | `published_version_id` | `uuid` NULL | Composite FK added in Phase 2 (see section 4.3) |
-| `draft_content` | `jsonb` NOT NULL | Draft stored separately from versions |
-| `draft_revision` | `bigint` NOT NULL DEFAULT 0 | Incremented on each successful Draft save |
+| `draft_content` | `jsonb` NOT NULL DEFAULT `'{}'`, CHECK JSON object | Draft stored separately from versions `DRAFT` |
+| `draft_revision` | `bigint` NOT NULL DEFAULT 0, CHECK `>= 0` | Incremented on each successful Draft save `DRAFT` |
 | `event_date` | `date` | Graduation date in the event timezone `DRAFT` |
 | `event_timezone` | `text` NOT NULL | IANA name, for example `Asia/Ho_Chi_Minh` |
 | `created_at` / `updated_at` | `timestamptz` NOT NULL | |
@@ -83,8 +83,17 @@ Constraints `DRAFT`:
 
 - `UNIQUE (id, owner_id)`, used as the target for composite foreign keys that must prove ownership.
 - `CHECK ((status = 'closed') = (closed_from_status IS NOT NULL))`.
-- A Draft cannot become `closed`. This is enforced by the status transition function, not by a column CHECK.
-- `event_timezone` must be a valid IANA zone. The check is a validation trigger against the timezone catalogue, because a CHECK cannot express it.
+- A Draft cannot become `closed`. In Phase 1 this is enforced by the `BEFORE UPDATE` guard `private.guard_invitation_status()`, which runs before the row's CHECK constraints are evaluated. The CHECK on `closed_from_status` is a second layer. The Phase 2 transition function covers the full lifecycle and extends this guard; see [PHASE_2.md](../implementation/PHASE_2.md). `DRAFT`
+- `event_timezone` must be a valid IANA zone. The check is a validation trigger, `private.check_event_timezone()`, which checks `pg_catalog.pg_timezone_names`, because a CHECK cannot express it. Defined in [PHASE_0_1.md](../implementation/PHASE_0_1.md#15-sql-design). `DRAFT`
+
+### 3.2a Phase 1 access model `PROPOSED`
+
+- `owners_select_own` on `owners` and `invitations_select_own` on `invitations` are the only policies. Both are `SELECT` for `authenticated` and owner-scoped.
+- There are no client `INSERT`, `UPDATE` or `DELETE` privileges or policies in Phase 1.
+- `PUBLIC`, `anon` and `authenticated` are revoked. `authenticated` is granted `SELECT` only.
+- Writes go through Edge Functions that use `service_role` and perform their own checks.
+
+The policy text, privilege statements and tests are in [PHASE_0_1.md](../implementation/PHASE_0_1.md#17-authorization-model-for-phase-1).
 
 ### 3.3 `invitation_versions` (Phase 2)
 

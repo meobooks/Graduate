@@ -29,7 +29,8 @@ Audit items from the brief:
 
 Added for Phase 1 authorization checks (`DRAFT`):
 
-- Table privileges (`GRANT`s) on `public` tables for `anon`, `authenticated` and `service_role`, including default privileges that would apply to tables created later.
+- Current table privileges (`GRANT`s) on `public` tables for `PUBLIC`, `anon`, `authenticated` and `service_role`. A grant to `PUBLIC` applies to every role, so it is checked separately.
+- Default privileges (`pg_default_acl`), which apply to tables created later. These are recorded separately from current privileges.
 - The Data API exposed-schema setting in the project configuration.
 - Presence of the `auth.users` table, which Phase 1 references.
 
@@ -57,14 +58,22 @@ SELECT proname, prosecdef, proconfig FROM pg_proc JOIN pg_namespace n ON n.oid =
 SELECT tgname, tgrelid::regclass FROM pg_trigger WHERE NOT tgisinternal;
 SELECT id, public FROM storage.buckets;
 
--- DRAFT: privilege checks (Phase 1 authorization model)
-SELECT grantee, table_schema, table_name, privilege_type
-FROM information_schema.role_table_grants
-WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated', 'service_role');
+-- DRAFT: current privileges read from the ACL. Grantee 0 means PUBLIC.
+-- A NULL relacl means default privileges apply; aclexplode returns no rows for it.
+SELECT c.relname AS table_name,
+       CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END AS grantee,
+       a.privilege_type
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(c.relacl) AS a
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v')
+ORDER BY 1, 2, 3;
 SELECT defaclrole::regrole, defaclnamespace::regnamespace, defaclobjtype, defaclacl
 FROM pg_default_acl;
 SELECT to_regclass('auth.users') IS NOT NULL AS auth_users_exists;
 ```
+
+The `pg_default_acl` query shows default privileges. They do not change the privileges of existing tables, so the current-privilege query above is the authority for existing objects.
 
 The Data API exposed-schema list is read from the project's API settings, not from SQL. It is recorded manually (see test P0-08).
 
@@ -88,7 +97,7 @@ Not applicable. The audit records existing ones.
 | P0-04 | Functions listed with `SECURITY DEFINER` and `search_path` settings | Every definer function is flagged for review |
 | P0-05 | Storage buckets listed | Each bucket's public flag recorded; any public bucket is flagged |
 | P0-06 | Migration history read | History recorded or "empty" recorded |
-| P0-07 | Table privileges for `anon` and `authenticated` on `public` recorded, including default privileges | Any existing privilege on `owners` or `invitations` for `anon` or `authenticated` is flagged |
+| P0-07 | Current privileges on `public` tables recorded from the ACL, including `PUBLIC`, `anon` and `authenticated`; default privileges recorded separately | Any privilege on `owners` or `invitations` for `PUBLIC`, `anon` or `authenticated` is flagged. A grant to `PUBLIC` is flagged even when `anon` and `authenticated` have none |
 | P0-08 | Data API exposed-schema list recorded from project settings | Recorded list includes `public`; `private` and `auth` are not in it. Manual check |
 | P0-09 | `auth.users` exists and the migration role can reference it | `auth_users_exists = true`; the role holds the `REFERENCES` privilege on `auth.users` |
 
@@ -96,7 +105,7 @@ Not applicable. The audit records existing ones.
 
 - A dated baseline report exists.
 - Every `SECURITY DEFINER` function and every public Storage bucket is listed.
-- Every privilege on `owners` and `invitations` for `anon` or `authenticated` is listed.
+- Every privilege on `owners` and `invitations` for `PUBLIC`, `anon` or `authenticated` is listed, with current and default privileges kept apart.
 - The Data API exposed-schema list is recorded.
 - The report contains no secrets.
 
@@ -133,7 +142,7 @@ This phase does not add: Guest tables, Album, RSVP, Guestbook, Shared Memories, 
 - `invitations` (new).
 - Schema `private` (new), holding trigger functions only.
 - Policies `owners_select_own` and `invitations_select_own` (new, `PROPOSED` pending review).
-- Privileges on `owners` and `invitations` for `anon` and `authenticated` (set explicitly).
+- Privileges on `owners` and `invitations` for `PUBLIC`, `anon` and `authenticated` (revoked, then `SELECT` re-granted to `authenticated` explicitly).
 
 ### 1.4 Phase 1 design decisions
 
@@ -270,7 +279,7 @@ Notes:
 
 - `closed_from_status` is set by the application when closing. It must equal the status the Invitation had before closing. The guard enforces this. Reopen rules are Phase 2.
 - The guard runs only on `UPDATE`. A row inserted directly with `status = 'closed'` is accepted when `closed_from_status` is `'published'` or `'keepsake'`. Whether a new Invitation may start closed is `OPEN QUESTION` (section 1.13). Phase 1 does not block it, and the gap is recorded so it is not assumed to be impossible.
-- Draft-to-Closed is blocked by two layers: the CHECK (`closed_from_status` cannot be `'draft'`) and the guard's explicit draft branch. The guard is kept as defence in depth and to give a clear error message.
+- Draft-to-Closed is rejected by `guard_invitation_status()`, which runs as a `BEFORE UPDATE` trigger. Trigger functions run before the row's CHECK constraints are evaluated, so the guard's explicit draft branch is the primary control. The CHECK on `closed_from_status` (which cannot be `'draft'`) is a second, independent layer.
 - `event_timezone` uses exact matching against the IANA catalogue. Case handling is `OPEN QUESTION`.
 - Slug is intentionally absent (section 1.13).
 
@@ -289,7 +298,7 @@ Phase 1 checks four separate configurations. A policy alone does not grant acces
 | Layer | What it controls | Where it is set | Phase 1 setting | Verified by |
 |---|---|---|---|---|
 | RLS policies | Which rows a role may see or change | SQL `CREATE POLICY` | `SELECT` only, owner-scoped, for `authenticated` | P1-13, P1-15, P1-17, P1-21, P1-22 |
-| Table privileges | Which operations a role may attempt at all | SQL `GRANT` / `REVOKE` | `anon`: none. `authenticated`: `SELECT` only. No client writes | P1-14, P1-18 to P1-20 |
+| Table privileges | Which operations a role may attempt at all | SQL `GRANT` / `REVOKE` | `PUBLIC` and `anon`: none. `authenticated`: `SELECT` only. No client writes | P1-14, P1-18 to P1-20 |
 | Data API exposure | Which schemas and tables the HTTP API serves | Project API settings | `public` only. `private` and `auth` are not exposed | P0-08, P1-33 |
 | `service_role` | Bypasses RLS entirely | Key held by Edge Functions only | Used only with explicit checks (section 1.9) | P1-31, P1-32 |
 
@@ -324,11 +333,12 @@ Behaviour:
 
 ```sql
 -- DRAFT: explicit privileges, applied with the tables
-REVOKE ALL ON public.owners, public.invitations FROM anon, authenticated;
+REVOKE ALL ON public.owners, public.invitations FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.owners, public.invitations TO authenticated;
 ```
 
-- `anon` has no privilege on either table. A request with only the anon key returns permission denied before RLS is evaluated.
+- `PUBLIC`, `anon` and `authenticated` hold no privilege on either table before the `GRANT`. `PUBLIC` must be revoked explicitly: a grant to `PUBLIC` applies to every role, including `anon` and `authenticated`, even when those roles are revoked. Phase 0 (P0-07) checks for it, and P1-14 checks it after the migration.
+- A request with only the anon key returns permission denied before RLS is evaluated.
 - `authenticated` has `SELECT` only. Without `INSERT`, `UPDATE` or `DELETE` privileges, client writes fail even if a write policy were added by mistake. Adding a write privilege needs its own review.
 - Column privileges are not needed in Phase 1 because clients cannot update.
 
@@ -341,7 +351,7 @@ GRANT SELECT ON public.owners, public.invitations TO authenticated;
 #### 1.7.4 Guest access
 
 - Guests have no Supabase Auth user and no database role of their own.
-- Guest requests use the anon key only to reach Edge Functions. `anon` has no table privilege (section 1.7.2), so a Guest cannot read `owners` or `invitations` directly.
+- Guest requests use the anon key only to reach Edge Functions. `PUBLIC` and `anon` have no table privilege (section 1.7.2), so a Guest cannot read `owners` or `invitations` directly.
 - Guest data access is covered in [PHASE_3.md](PHASE_3.md).
 
 #### 1.7.5 Rules for future policies
@@ -387,9 +397,9 @@ Tests P1-01 to P1-30 run on a fresh test database. Tests P1-31 and P1-32 are blo
 | P1-11 | Inspect `private` trigger functions in `pg_proc`; then revoke `EXECUTE` as in section 1.5 and update a row | Functions are `SECURITY INVOKER` with `search_path = ''`; triggers still fire and `updated_at` still changes |
 | P1-12 | RLS state of both tables | `rowsecurity = true` for `owners` and `invitations` |
 | P1-13 | List policies on both tables | Exactly `owners_select_own` and `invitations_select_own`, both `SELECT` to `authenticated`. No `INSERT`, `UPDATE`, `DELETE` or `ALL` policy |
-| P1-14 | `anon` reads `owners` and `invitations` | Permission denied (no privilege granted) |
+| P1-14 | `anon` reads `owners` and `invitations`; `aclexplode` on both tables lists no grant to `PUBLIC` | Permission denied; no `PUBLIC` grant present |
 | P1-15 | Owner A reads Owner B's `owners` row | Zero rows |
-| P1-16 | Direct `UPDATE` of an invitation from `draft` to `closed`, with `closed_from_status = 'draft'` | Rejected. The CHECK fails first, because `closed_from_status` cannot be `'draft'`; `guard_invitation_status` rejects the same case explicitly. Status unchanged |
+| P1-16 | Direct `UPDATE` of an invitation from `draft` to `closed`, with `closed_from_status = 'draft'` | Rejected by `guard_invitation_status()`, which runs first as a `BEFORE UPDATE` trigger. The CHECK on `closed_from_status` is a second layer and would also reject `'draft'`. Status unchanged |
 | P1-17 | Owner A reads Owner B's invitations | Zero rows |
 | P1-18 | `authenticated` inserts into `owners` | Permission denied |
 | P1-19 | `authenticated` updates `invitations` (`status`, `draft_content`, `draft_revision`) | Permission denied |
@@ -416,7 +426,7 @@ Slug tests are not included. There is no slug column in Phase 1, so no slug form
 - P1-31 and P1-32 are recorded as blocked until the relevant Edge Functions exist and then pass.
 - RLS is enabled on both tables.
 - Only the two reviewed `SELECT` policies exist. No write policy exists.
-- `anon` has no table privilege on either table. `authenticated` has `SELECT` only.
+- `PUBLIC` and `anon` have no table privilege on either table. `authenticated` has `SELECT` only.
 - Trigger functions are in `private`, `SECURITY INVOKER`, with an empty `search_path`.
 - No slug column exists.
 
@@ -441,11 +451,13 @@ Until these are recorded, the status of Phase 1 is `NOT IMPLEMENTED`.
 
 ### 1.14 Dependencies on other documents
 
-These documents depend on this phase and are not edited here. They must be updated in a separate, scoped change:
+This revision synchronizes the following documents with this phase. Their wording must stay the same:
 
-- [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md) sections 3.1 and 3.2 should show the `auth.users` foreign key, the `draft_content` and `draft_revision` CHECKs, and the Phase 1 guard. Section 3.2 currently says the transition rule is enforced only by a function in Phase 2.
-- [PHASE_2.md](PHASE_2.md) section 7 should state that the Phase 1 guard already prevents Draft-to-Closed, and that Phase 2 extends it to the full transition function.
-- [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md) should record the slug question and the Phase 1 read-only policy model as `PROPOSED` pending review.
+- [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md) sections 3.1, 3.2 and 3.2a: the `auth.users` foreign key, the `draft_content` and `draft_revision` CHECKs, the Phase 1 guard, the `event_timezone` trigger, and the Phase 1 access model.
+- [PHASE_2.md](PHASE_2.md): Phase 2 extends the Phase 1 guard and does not reintroduce the Draft-to-Closed rule.
+- [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md): the slug, closed-insert, and account-deletion questions as `OPEN QUESTION`; the Phase 1 policy and privilege model, guard placement and auth FK as `PROPOSED`.
+
+Still to be updated in a separate, scoped change: [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md) section 6 names only `anon` and `authenticated` when it describes privileges. It must also name `PUBLIC`.
 
 ### 1.15 Risks and dependencies
 
@@ -455,7 +467,7 @@ These documents depend on this phase and are not edited here. They must be updat
 | Default privileges expose new tables through the Data API | Explicit `REVOKE` in section 1.7.2; P0-07, P0-08, P1-14, P1-33 |
 | Client writes added by mistake | No write grant or write policy; P1-18 to P1-20 |
 | `event_timezone` accepts invalid zones | Validation trigger; P1-29 and P1-30 |
-| Draft closed directly by a client or a buggy function | CHECK on `closed_from_status` and guard trigger; P1-16 |
+| Draft closed directly by a client or a buggy function | `BEFORE UPDATE` guard trigger (primary) and CHECK on `closed_from_status` (second layer); P1-16 |
 | Edge Function skips an ownership check because `service_role` bypasses RLS | Checklist in section 1.9; P1-31 and P1-32 once the function exists |
 | Early rollback in a shared environment | Rollback restricted to empty test databases |
 

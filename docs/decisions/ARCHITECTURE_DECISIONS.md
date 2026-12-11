@@ -82,6 +82,10 @@ These are design proposals. Each stays `PROPOSED` until the Owner confirms it an
 | ADR-P04 | Use `draft_revision` optimistic concurrency for Draft saves and Publish | `DRAFT` |
 | ADR-P05 | Shared Memories statuses `withdrawn` and `deleted` in addition to the confirmed ones | `PROPOSED` |
 | ADR-P06 | Store Guest session tokens as SHA-256 or HMAC-SHA256 hashes | `PROPOSED` |
+| ADR-P07 | Phase 1 Owner read-only RLS model: `owners_select_own` and `invitations_select_own`, both `SELECT` to `authenticated`; no client write policy. See [PHASE_0_1.md](../implementation/PHASE_0_1.md#171-owner-read-policies-proposed) | `PROPOSED` pending review |
+| ADR-P08 | Phase 1 privilege model: revoke from `PUBLIC`, `anon` and `authenticated`; grant `SELECT` only to `authenticated`. See [PHASE_0_1.md](../implementation/PHASE_0_1.md#172-privileges-draft) | `PROPOSED` pending review |
+| ADR-P09 | Enforce Draft-to-Closed in Phase 1 with a `BEFORE UPDATE` guard, rather than only in the Phase 2 transition function. The rule itself is `CONFIRMED` (PRODUCT_SPEC 4.3); the placement is `PROPOSED` | `PROPOSED` |
+| ADR-P10 | `owners.auth_user_id` references `auth.users(id)` with `ON DELETE RESTRICT` | `PROPOSED` |
 
 ## Open questions
 
@@ -103,5 +107,9 @@ Each item must be decided by the Owner. Nobody may decide them on the Owner's be
 | ADR-OQ-12 | Frontend framework and design system | Frontend | `OPEN QUESTION` |
 | ADR-OQ-13 | Lockout threshold and signed URL lifetime | Phase 3, Phase 4 | `OPEN QUESTION` |
 | ADR-OQ-14 | Meaning of "invitation_only" restore mode beyond ADR-004 | Phase 2 | `OPEN QUESTION` |
+| ADR-OQ-15 | Slug: format, generation, uniqueness scope (global or per Owner), mutability after publish, reserved words, and whether it is public. Routing is not defined in the product docs | Phase 1 schema, routing | `OPEN QUESTION` |
+| ADR-OQ-16 | Whether a new Invitation may be inserted directly with status `closed` | Phase 1 schema | `OPEN QUESTION` |
+| ADR-OQ-17 | Owner account deletion behaviour, given `ON DELETE RESTRICT` on `owners.auth_user_id` | Phase 1 | `OPEN QUESTION` |
+| ADR-OQ-18 | Permitted operations per lifecycle state for Edge Function writes | Phases 2 to 6 | `OPEN QUESTION` |
 
 Any other item the Owner has not confirmed is also `OPEN QUESTION` by default.
