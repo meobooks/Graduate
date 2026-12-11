@@ -33,11 +33,6 @@ jobs:
       - name: Install dependencies
         run: bash scripts/ci-run.sh npm ci --no-audit --no-fund
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
       - name: Build
         run: bash scripts/ci-run.sh npm run build
 
