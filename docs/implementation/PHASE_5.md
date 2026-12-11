@@ -111,8 +111,10 @@ Notes:
 
 - RSVP update, `rsvp_history` insert, and notification insert run in one transaction. `CONFIRMED` requirement (brief), mechanism `DRAFT`.
 - Mechanism `DRAFT`: one database function performs the update, the history insert and the notification insert. The Edge Function calls it. Multi-statement transactions are not available through the client API. The function is not chosen as `SECURITY INVOKER` or `SECURITY DEFINER`. `DEFINER` needs a separate review (SECURITY_MODEL section 7.2).
-- Duplicate-safe `DRAFT`: the response update is conditional, `WHERE invitation_id = $1 AND guest_id = $2 AND response IS DISTINCT FROM $3`. A submission equal to the current response updates zero rows, so it writes no history and no notification (P5-25). Two concurrent changes are serialised by the row lock on the response.
-- Notification `dedupe_key` is derived from the history row ID of a real change. A retry of the same change inside the function creates no second notification. A retry of a committed change finds the response already equal and writes nothing, unless another change happened in between. An end-to-end client request ID is `OPEN QUESTION`.
+- Same-value duplicate submissions `DRAFT`: the response update is conditional, `WHERE invitation_id = $1 AND guest_id = $2 AND response IS DISTINCT FROM $3`. A submission equal to the current response updates zero rows, so it writes no history and no notification (P5-25). Two concurrent changes are serialised by the row lock on the response.
+- This comparison is **not** request-level idempotency. It compares values, not requests. An old request retried after a later change can differ from the current value, and the conditional update would then apply it as a new change, reverting the later answer. Example: request A sets `attending`; a later request sets `maybe`; request A is retried and sets `attending` again. The conditional update does not reject that retry (P5-30).
+- Request-level idempotency `OPEN QUESTION`: the mechanism that identifies a retry of a specific earlier request, such as a client request ID or an equivalent. No table, column, key or function is chosen here. Until it is decided and implemented, end-to-end retry protection is `NOT IMPLEMENTED` and P5-30 is blocked.
+- Notification `dedupe_key` `DRAFT`: derived from the history row ID of a real change, so one change yields at most one notification row inside the function. It does not protect against a retried request that creates a new change. That protection depends on the `OPEN QUESTION` above.
 - RSVP changes are allowed only while RSVP is open and the Invitation is `published`. Keepsake and closed block writes. `CONFIRMED`
 - Guest Guestbook writes (submit, edit, delete) are not allowed in keepsake. `CONFIRMED` (PRODUCT_SPEC 4 disables the Guestbook in keepsake).
 - Guest Guestbook writes while `closed` are blocked. `DRAFT`. PRODUCT_SPEC 4 gives Guests only a closed-invitation notice, which implies no writes, but it does not say so directly.
@@ -186,6 +188,7 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 | P5-24 | History row referencing another Invitation's RSVP response | Rejected by composite FK `rsvp_history_response_fk`. Schema-level |
 | P5-25 | RSVP resubmitted with the current value | No history row and no notification. **Blocked:** transaction function |
 | P5-26 | Owner A opens or closes RSVP for Owner B's Invitation (`rsvp_settings`) | Refused. **Blocked:** Edge Function |
+| P5-30 | Request A (`attending`) is retried after a later committed change to `maybe`, using the same request identity | The retry must not revert the response or create history or notification rows. **Blocked:** request-level idempotency mechanism is `OPEN QUESTION`, not decided or implemented. Not claimed as passing |
 | P5-27 | Guest A reads RSVP history or another Guest's response | Refused, if visibility is decided as private. **Blocked:** Edge Function; visibility is `OPEN QUESTION` |
 | P5-28 | Owner deletes a pending message | Target state not decided (ADR-OQ-07). Not testable until decided |
 | P5-29 | Owner restores a Hidden message | Returns to the state decided by ADR-OQ-07 (`OPEN QUESTION`). Not testable until decided |
@@ -195,23 +198,33 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 - Schema-level tests (P5-04, P5-06, P5-09, P5-10, P5-11, P5-13, P5-18, P5-24) pass with results recorded, once run against a test database. This document does not run them.
 - Tests marked blocked need an Edge Function, the transaction function, a trigger not yet written, or a decision. They are `NOT IMPLEMENTED` and are not claimed as passing.
 - The RSVP update, history and notification are atomic (P5-07), once the transaction function exists and ADR-OQ-10 is decided.
+- Same-value duplicates write nothing (P5-25), once the transaction function exists.
+- Retry of an earlier request after a later change (P5-30) is blocked until request-level idempotency is decided and implemented. This document does not claim end-to-end retry protection.
 - The partial unique index behaves as specified (P5-11, P5-12, P5-13).
 - No `rejected` status exists (P5-18).
 
 ## 11. Rollback and recovery
 
-- Test environment: drop the four tables.
-- Production: forward fix only. Guestbook and RSVP data are never deleted by a rollback.
+- Test environment: drop the five Phase 5 tables in dependency order, dependents first:
+  1. `rsvp_history`: references `rsvp_responses` (`rsvp_history_response_fk`, `rsvp_history_guest_fk`).
+  2. `rsvp_responses`: references `guests` (Phase 3). Dropped after `rsvp_history`.
+  3. `rsvp_settings`: references `invitations` (Phase 1). No Phase 5 table depends on it.
+  4. `guestbook_messages`: references `guests` (Phase 3). No Phase 5 table depends on it.
+  5. `notifications`: references `invitations` (Phase 1). No Phase 5 table depends on it.
+- Also drop, in the test environment only, any Phase 5 functions and triggers that were created: the append-only trigger on `rsvp_history`, and the RSVP transaction function. Neither is defined in this document's SQL yet, and their names are not chosen.
+- Phase 1 to 3 objects are not dropped by this rollback. Guests, invitations and owners remain.
+- Production: forward fix only. Guestbook and RSVP data, including `rsvp_history` and `rsvp_settings`, are never deleted by a rollback.
 
 ## 12. Risks and dependencies
 
 | Risk | Mitigation |
 |---|---|
-| Notification duplicates on retry | Dedupe key (P5-08) |
+| Notification duplicates on retry | Dedupe key for one change (P5-08). Retries of earlier requests are `OPEN QUESTION` (P5-30) |
 | Owner delete state unclear | Decide ADR-OQ-07 first |
 | Guest privacy of RSVP data | Decide visibility (`OPEN QUESTION`) |
 | Partial index semantics confused with hidden status | Covered by P5-13 |
-| Retry creates a second RSVP change or notification | Conditional update and dedupe key (P5-08, P5-25) |
+| Same-value duplicate creates history or notification | Conditional update (P5-25) |
+| Old request retried after a later change reverts the response | Request-level idempotency `OPEN QUESTION`; P5-30 blocked |
 | RSVP open default unknown | `OPEN QUESTION` (section 2); `rsvp_settings` |
 | Guestbook writes allowed in keepsake by mistake | Rule in section 5 (`CONFIRMED`); P5-21 |
 
