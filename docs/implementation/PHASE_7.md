@@ -6,7 +6,8 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [SECU
 
 ## 1. Scope
 
-- RLS audit across all 16 tables.
+- RLS audit across all 18 tables in the database document.
+- Shared Memories keepsake and staging checks (Phase 6).
 - Storage policy audit for the three buckets.
 - Edge Function authorization audit.
 - Owner isolation tests.
@@ -27,13 +28,13 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [SECU
 
 ## 3. Files and tables affected
 
-No new tables. Audit covers every table in the database document. Output is a report, and any fixes are made as their own migration after review.
+No new tables. Audit covers every table in the database document, which lists 18 tables after the Phase 5 and Phase 6 feature-switch tables were added. Those two tables are `rsvp_settings` and `shared_memory_settings`. Output is a report, and any fixes are made as their own migration after review.
 
 ## 4. Audit plan
 
 ### 4.1 RLS audit
 
-- Every table in `public` that is exposed has RLS enabled. Expected: all 16.
+- Every table in `public` that is exposed has RLS enabled. Expected: all 18 tables in the database document.
 - Every policy reviewed for `USING` and `WITH CHECK`.
 - Every `UPDATE` policy has a matching `SELECT` policy.
 - Protected columns (`status`, `published_version_id`, `draft_revision`, `reviewed_by_owner_id`, `deletion_status`) cannot be changed by clients directly.
@@ -45,12 +46,17 @@ No new tables. Audit covers every table in the database document. Output is a re
 - Storage RLS for Owners limited to their Invitations' paths.
 - No Guest policy grants access to originals.
 - Pending and Rejected paths unreachable by Guests.
+- Guest uploads use short-lived signed upload URLs, issued only after server-side authorization (Phase 6, section 6). `PROPOSED`.
+- No signed URL for Shared Memories is issued in keepsake (Phase 6, section 8.1).
+- No public bucket is used for private Guest submissions. Object paths are scoped by Invitation ID.
 
 ### 4.3 Edge Function audit
 
 - Every function resolves the caller (Owner or Guest) before data access.
 - Every Guest function checks Guest, Invitation and status.
 - Every Owner function checks Invitation ownership.
+- Before any `service_role` use, every Edge Function validates the caller, the Guest and Invitation relationship, lifecycle status, feature flags (`rsvp_open`, `memories_submission_open`), MIME type, content, size, count and ownership. SECURITY_MODEL section 9 is the reference.
+- RLS does not protect requests that use `service_role`. Edge Function authorization is not relied on RLS alone.
 - No response contains tokens, password hashes, or other Guests' private data.
 
 ### 4.4 SECURITY DEFINER audit
@@ -61,7 +67,7 @@ No new tables. Audit covers every table in the database document. Output is a re
 
 | ID | Test | Expected |
 |---|---|---|
-| P7-01 | Anonymous client reads each of the 16 tables | No rows, or permission denied |
+| P7-01 | Anonymous client reads each of the 18 tables | No rows, or permission denied |
 | P7-02 | Owner A reads Owner B's invitations | No rows |
 | P7-03 | Owner A updates Owner B's Guest | Refused |
 | P7-04 | Owner A attempts to set `published_version_id` directly | Refused |
@@ -86,6 +92,10 @@ No new tables. Audit covers every table in the database document. Output is a re
 | P7-23 | Backup restore into a test project reproduces schema and RLS flags | Diff is empty |
 | P7-24 | Migration history matches the reviewed migration files | No drift |
 | P7-25 | Rate limit and lockout behave per decision | As specified |
+| P7-26 | Keepsake: Shared Memories content, including previously approved submissions, is not returned to a Guest, and no signed URL is issued (Phase 6 P6-15, P6-20) | Refused server-side. Owner access unchanged. **Blocked:** Edge Function |
+| P7-27 | Two-phase deletion retry across Album media (P4-18, P4-23) and Shared Memories media (P6-17) | Each ends `completed` after retry; no record without its Storage file. **Blocked:** Edge Function |
+| P7-28 | Owner and Guest write isolation across Phases 4 and 5 (P4-20, P4-21, P5-22, P5-23) | Refused. **Blocked:** Edge Function |
+| P7-29 | Storage object left by a failed Shared Memories upload, with no `shared_memory_media` row | Detected by the cleanup process. **Blocked:** retention and cleanup rules are `OPEN QUESTION` |
 
 ## 6. Backup and recovery tests
 
@@ -104,7 +114,7 @@ No new tables. Audit covers every table in the database document. Output is a re
 
 | Item | Status |
 |---|---|
-| RLS enabled on all 16 tables | `NOT IMPLEMENTED` |
+| RLS enabled on all 18 tables | `NOT IMPLEMENTED` |
 | Storage buckets private, policies reviewed | `NOT IMPLEMENTED` |
 | All Edge Functions check permissions explicitly | `NOT IMPLEMENTED` |
 | Cross-Invitation tests P7-02 to P7-14 pass | `NOT IMPLEMENTED` |
@@ -126,7 +136,8 @@ No new tables. Audit covers every table in the database document. Output is a re
 
 | Risk | Mitigation |
 |---|---|
-| Missed policy on a newly added table | Table inventory checked against the 16-table list |
+| Missed policy on a newly added table | Table inventory checked against the 18-table list in the database document |
+| Shared Memories served in keepsake | Server-side check; P6-15, P6-20, P7-26 |
 | Edge Function skips an ownership check | Code review with the checklist in section 4.3 |
 | Service role misuse | Explicit checks; audit of all service-role call sites |
 | Backup plan unknown | Recorded as `OPEN QUESTION` |

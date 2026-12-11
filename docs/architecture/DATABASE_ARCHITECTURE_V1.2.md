@@ -6,7 +6,7 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [SECU
 
 ## 1. Overview
 
-The model has 17 tables. Table 17 (`rsvp_settings`) was added for the Phase 5 RSVP switch. Each table is introduced in the phase that creates it (see [the migration plan](../migrations/MIGRATION_PLAN_V1.0.md#phase-table)).
+The model has 18 tables. Table 17 (`rsvp_settings`) was added for the Phase 5 RSVP switch, and table 18 (`shared_memory_settings`) for the Phase 6 Shared Memories switch. Each table is introduced in the phase that creates it (see [the migration plan](../migrations/MIGRATION_PLAN_V1.0.md#phase-table)).
 
 | # | Table | Phase | Purpose |
 |---|---|---|---|
@@ -27,6 +27,7 @@ The model has 17 tables. Table 17 (`rsvp_settings`) was added for the Phase 5 RS
 | 15 | `invitation_assets` | 2 | Uploaded asset metadata |
 | 16 | `notifications` | 5 | Owner notifications |
 | 17 | `rsvp_settings` | 5 | RSVP open switch per Invitation |
+| 18 | `shared_memory_settings` | 6 | Shared Memories submission switch per Invitation |
 
 ## 2. Entity relationships
 
@@ -47,6 +48,7 @@ erDiagram
     GUESTS ||--o| GUESTBOOK_MESSAGES : writes
     INVITATIONS ||--o{ SHARED_MEMORY_SUBMISSIONS : receives
     INVITATIONS ||--o| RSVP_SETTINGS : controls
+    INVITATIONS ||--o| SHARED_MEMORY_SETTINGS : controls
     SHARED_MEMORY_SUBMISSIONS ||--o{ SHARED_MEMORY_MEDIA : contains
     OWNERS ||--o{ NOTIFICATIONS : receives
 ```
@@ -306,7 +308,7 @@ The `rejected` status is not added, per the confirmed decision.
 |---|---|---|
 | `id` | `uuid` PK | |
 | `invitation_id` / `guest_id` | `uuid` NOT NULL | |
-| `status` | `text` NOT NULL | `pending`, `approved`, `rejected` confirmed; `withdrawn` and `deleted` `PROPOSED` |
+| `status` | `text` NOT NULL | `pending`, `approved`, `rejected` confirmed; `withdrawn` and `deleted` status names `PROPOSED` (their actions are confirmed); `draft` `PROPOSED`, only if the staging option is chosen. See [PHASE_6.md](../implementation/PHASE_6.md) section 6 |
 | `consent_given_at` | `timestamptz` NOT NULL | Consent is required before submission |
 | `rejection_reason` | `text` NULL | Required when rejected |
 | `reviewed_by_owner_id` | `uuid` NULL | Must belong to the Invitation's owner |
@@ -318,6 +320,16 @@ Constraints `DRAFT`:
 - `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
 - `FOREIGN KEY (invitation_id, reviewed_by_owner_id) REFERENCES invitations (id, owner_id)`. This is how the confirmed rule is enforced: the reviewer must be the owner of the same Invitation. A reviewer who owns a different Invitation fails the key check.
 - `UNIQUE (invitation_id, id)`.
+
+### 3.14a `shared_memory_settings` (Phase 6)
+
+| Column | Type | Notes |
+|---|---|---|
+| `invitation_id` | `uuid` PK, FK `invitations(id)` | One row per Invitation |
+| `memories_submission_open` | `boolean` NOT NULL | Owner switch for new submissions. Default and row creation time are `OPEN QUESTION` |
+| `updated_at` | `timestamptz` NOT NULL | |
+
+Submissions need the Invitation to be `published` and this switch to be true (PHASE_6 section 7.1). The table is in Phase 6, not Phase 1. `DRAFT`
 
 ### 3.15 `shared_memory_media` (Phase 6)
 
@@ -331,7 +343,7 @@ Constraints `DRAFT`:
 | `sort_order` | `integer` NOT NULL | |
 | `deletion_status` / `deleted_at` | | See section 5 |
 
-`FOREIGN KEY (invitation_id, submission_id) REFERENCES shared_memory_submissions (invitation_id, id)`.
+`FOREIGN KEY (invitation_id, submission_id) REFERENCES shared_memory_submissions (invitation_id, id)`. A media row cannot exist before its submission row, so the upload sequence creates the parent first (PHASE_6 section 6). `DRAFT`
 
 ### 3.16 `notifications` (Phase 5)
 
@@ -447,7 +459,10 @@ When the current media is deleted, the server selects the nearest valid media in
 | Guestbook Owner delete state and restore target | `OPEN QUESTION` |
 | Upload size, count, MIME and duration limits | `OPEN QUESTION` |
 | Shared Memories page layout rules | `OPEN QUESTION` |
-| Withdrawn and Deleted shared-memory statuses | `PROPOSED` |
+| Withdrawn and Deleted shared-memory status names | `PROPOSED` |
+| Shared Memories staging: `draft` status or a separate upload-session table | `OPEN QUESTION` (not chosen) |
+| Shared Memories staging, failed-upload and cleanup retention | `OPEN QUESTION` |
+| `memories_submission_open` default and row creation | `OPEN QUESTION` |
 | RSVP default open state and `rsvp_settings` row creation | `OPEN QUESTION` |
 | Whether the first RSVP response writes a history row | `OPEN QUESTION` |
 | Cover media deleted: what `cover_media_id` becomes | `OPEN QUESTION` |

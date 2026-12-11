@@ -201,6 +201,7 @@ These are required security properties. The mechanisms are not implemented. The 
 | Data API exposes internal schema | Exposed-schema list restricted to `public`; `private` and `auth` excluded | Phase 0 (P0-08), Phase 1 (P1-33) |
 | Draft closed directly, skipping the lifecycle | Primary control: `private.guard_invitation_status()` as a `BEFORE UPDATE` trigger. Secondary control: CHECK constraint on `closed_from_status` | Phase 1 (P1-16) |
 | Guest reads Pending or Rejected Shared Memories | Guest queries exclude them; no public storage | Phase 6, Phase 7 |
+| Guest reads Shared Memories in keepsake, or obtains a signed URL for them | Server-side keepsake check before any content or signed URL is issued (PHASE_6 section 8.1). Not a UI-only control | Required by Phase 6 (P6-15, P6-20), Phase 7 (P7-26). Blocked, not verified |
 | Guest downloads an original Album file | Originals private; signed URLs for derivatives only | Phase 4, Phase 7 |
 | Owner A uploads, reorders, deletes or otherwise manages Owner B's Album or media | Owner resolved from verified token; the Edge Function checks that the target Invitation's `owner_id` is the Owner, before any `service_role` read or write (section 9.1) | Required by Phase 4 (P4-20). Blocked, not verified |
 | Owner A moderates Guestbook messages in Owner B's Invitation | Same Owner-to-Invitation check on every moderation action (section 9.1) | Required by Phase 5 (P5-22). Blocked, not verified |
