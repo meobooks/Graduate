@@ -70,6 +70,24 @@ Related: [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md) · [DA
 - **Consequences:** Version numbers only increase. The restore chain is visible in the history.
 - **Related documents:** [PHASE_2.md](../implementation/PHASE_2.md)
 
+### ADR-009: Frontend stack
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-11). Resolves the framework part of ADR-OQ-12.
+- **Decision:** Vite, React, TypeScript, React Router, Tailwind CSS with CSS variable design tokens, Radix UI primitives where appropriate, TanStack Query, Zod, Vitest with React Testing Library, Playwright, and GitHub Actions. The build must stay compatible with GitHub Pages; no hosting migration.
+- **Consequences:** Guest session storage (ADR-OQ-03) must take GitHub Pages into account: it serves static files only, so it cannot proxy requests to make a Supabase cookie first-party.
+
+### ADR-010: Brand palette
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-11) for the direction.
+- **Decision:** Soft Kawaii: white, soft white, warm cream, baby pink, blush pink, dusty rose, and mocha or deep brown for text. No lavender.
+- **Consequences:** The exact token values, typefaces and component styling in `src/shared/styles/` are `PROPOSED` until reviewed.
+
+### ADR-011: Countdown after the graduation date
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-11)
+- **Decision:** During the graduation date in the event timezone, the countdown shows a celebration state. After that date ends, it shows "Sự kiện đã diễn ra".
+- **Consequences:** The schema stores a date without a time, so the countdown targets 00:00 of the event date in the event timezone.
+
 ## Proposed decisions (not confirmed)
 
 These are design proposals. Each stays `PROPOSED` until the Owner confirms it and it is moved to the confirmed list.
@@ -104,7 +122,7 @@ Each item must be decided by the Owner. Nobody may decide them on the Owner's be
 | ADR-OQ-09 | Shared Memories page layout: how submissions map to pages | Phase 6 | `OPEN QUESTION` |
 | ADR-OQ-10 | Notification event types and triggers | Phase 5 | `OPEN QUESTION` |
 | ADR-OQ-11 | A Little Message audio formats and size | Owner content | `OPEN QUESTION` |
-| ADR-OQ-12 | Frontend framework and design system | Frontend | `OPEN QUESTION` |
+| ADR-OQ-12 | Design system details: exact token values, typefaces, component styling. The framework is decided (ADR-009) and the palette direction (ADR-010) | Frontend | `OPEN QUESTION` |
 | ADR-OQ-13 | Lockout threshold and signed URL lifetime | Phase 3, Phase 4 | `OPEN QUESTION` |
 | ADR-OQ-14 | Meaning of "invitation_only" restore mode beyond ADR-004 | Phase 2 | `OPEN QUESTION` |
 | ADR-OQ-15 | Slug: format, generation, uniqueness scope (global or per Owner), mutability after publish, reserved words, and whether it is public. Routing is not defined in the product docs | Phase 1 schema, routing | `OPEN QUESTION` |

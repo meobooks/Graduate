@@ -1,6 +1,6 @@
 # GRADUATE: Product Specification
 
-**Status of this document:** Requirements below are recorded as `CONFIRMED` where they come from the Owner's product brief. Each item marked `OPEN QUESTION` is undecided. Nothing in this document is implemented (`NOT IMPLEMENTED`).
+**Status of this document:** Requirements below are recorded as `CONFIRMED` where they come from the Owner's product brief. Each item marked `OPEN QUESTION` is undecided. Implementation status is tracked in the [README](../../README.md#current-implementation-status).
 
 Related: [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md) · [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md) · [README.md](../../README.md)
 
@@ -41,7 +41,7 @@ An Owner:
 | No copyrighted anime characters | `CONFIRMED` |
 | Graduate photos are shown as real photographs, not altered in ways that change the person | `CONFIRMED` |
 
-Design tokens, typography and component library: `OPEN QUESTION` (no design system has been supplied).
+Palette direction: white, soft white, warm cream, baby pink, blush pink, dusty rose, mocha or deep brown text. `CONFIRMED` (ADR-010). Exact token values and typography: `OPEN QUESTION` (proposed values are in `src/shared/styles/tokens.css`).
 
 ## 4. Invitation lifecycle
 
@@ -185,6 +185,7 @@ Accepted audio formats and size limits: `OPEN QUESTION`.
 - Shows days, hours, minutes and seconds. `CONFIRMED`
 - Uses the event's timezone (IANA name, for example `Asia/Ho_Chi_Minh`). `CONFIRMED`
 - On the graduation day it shows a celebration state. `CONFIRMED`
+- After the graduation date ends in the event timezone it shows "Sự kiện đã diễn ra". `CONFIRMED` (ADR-011)
 - Never displays negative numbers. `CONFIRMED`
 - Hidden in Keepsake. `CONFIRMED`
 

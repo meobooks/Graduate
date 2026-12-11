@@ -8,14 +8,40 @@ GRADUATE is a website for graduation invitations ("thiệp mời tốt nghiệp"
 
 | Area | Status | Evidence |
 |---|---|---|
-| Repository source code | NOT IMPLEMENTED | Repository had no commits and no files at the time of audit. |
-| Database schema and migrations | NOT IMPLEMENTED | No migration files exist. Schema is `DRAFT` only. |
-| Supabase project | NOT IMPLEMENTED | No project reference or configuration was supplied or verified. |
-| Edge Functions | NOT IMPLEMENTED | No function code exists. |
-| Frontend (Owner Dashboard, Guest UI) | NOT IMPLEMENTED | No frontend code exists. |
-| Tests | NOT IMPLEMENTED | No test code or test results exist. |
+| Frontend foundation (tooling, tokens, placeholder routes, mock data) | `IMPLEMENTED` | `src/`; [CI run](https://github.com/meobooks/Graduate/actions/runs/48702855893) on commit `f0a5d59` |
+| Countdown component | `VERIFIED` by automated tests | `src/features/countdown/`; same CI run |
+| Owner Dashboard and Guest UI features | `NOT IMPLEMENTED` | Placeholder pages only |
+| Database schema and migrations | `NOT IMPLEMENTED` | No migration files exist. Schema is `DRAFT` only |
+| Supabase project | Exists, not connected | Reported by the Owner on 2026-12-11; not checked from this repository |
+| Edge Functions | `NOT IMPLEMENTED` | No function code exists |
+| Deployment | `NOT IMPLEMENTED` | The build supports GitHub Pages; nothing is deployed |
 
-Nothing in this repository should be read as evidence of a working system. The documents describe requirements and designs.
+There is no working backend. The documents describe requirements and designs.
+
+## Development
+
+Requires Node.js 24 (see `.nvmrc`).
+
+| Command | Purpose |
+|---|---|
+| `npm install` | Install dependencies |
+| `npm run dev` | Development server |
+| `npm run lint`, `npm run typecheck`, `npm test` | Checks |
+| `npm run format` | Apply formatting |
+| `npm run build` then `npm run preview` | Production build, served like GitHub Pages |
+| `npm run test:e2e` | Browser tests at 390 px (build first; needs `npx playwright install chromium`) |
+
+For a GitHub Pages project site, set `VITE_BASE_PATH=/Graduate/` for both the build and the preview.
+
+```text
+src/app/        routing and top-level pages
+src/owner/      Owner Dashboard
+src/guest/      Guest pages
+src/features/   countdown, invitations (mock data)
+src/shared/     components, design tokens, utilities
+e2e/            Playwright tests
+scripts/        build and CI helpers
+```
 
 ## Project overview
 

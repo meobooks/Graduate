@@ -1,6 +1,6 @@
 # GRADUATE: System Architecture
 
-**Status:** `DRAFT`. This document describes the logical architecture. No component below is `IMPLEMENTED`. The technology names are the ones used in the design brief; none has been deployed or verified.
+**Status:** `DRAFT`. This document describes the logical architecture. No component below is complete; the frontend has a foundation with mock data only (see the [README](../../README.md#current-implementation-status)). The technology names are the ones used in the design brief; no backend technology has been deployed or verified.
 
 Related: [PRODUCT_SPEC.md](../product/PRODUCT_SPEC.md) · [DATABASE_ARCHITECTURE_V1.2.md](DATABASE_ARCHITECTURE_V1.2.md) · [SECURITY_MODEL.md](SECURITY_MODEL.md) · [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md)
 
@@ -162,7 +162,7 @@ Notifications are written by the same transaction that creates the event they de
 
 | Item | Status |
 |---|---|
-| Frontend framework and build tooling | `OPEN QUESTION` |
+| Frontend framework and build tooling | `CONFIRMED` (ADR-009) |
 | Image and video processing pipeline (library, server or client side) | `OPEN QUESTION` |
 | Argon2id runtime compatibility on Deno Edge Runtime | `PROPOSED` (must be verified in Phase 3) |
 | Email or other outbound channels | Out of scope: not in the product specification |
