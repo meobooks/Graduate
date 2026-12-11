@@ -27,3 +27,12 @@ export const canDeleteMessage = canEditMessage;
  * hidden messages all count as existing; a deleted record does not (spec section 8).
  */
 export const canSendNewMessage = (own: GuestbookMessage | null) => own === null;
+
+/**
+ * Owner moderation transitions confirmed in PRODUCT_SPEC section 8:
+ * pending -> approved (Owner approves) and approved -> hidden (Owner hides).
+ * Owner delete, pinning and restoring a hidden message are OPEN QUESTIONs and are not here.
+ */
+export const canApproveMessage = (message: GuestbookMessage) => message.status === 'pending';
+
+export const canHideMessage = (message: GuestbookMessage) => message.status === 'approved';

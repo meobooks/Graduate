@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { canDeleteMessage, canEditMessage, canSendNewMessage, checkBody } from './rules.ts';
+import {
+  canApproveMessage,
+  canDeleteMessage,
+  canEditMessage,
+  canHideMessage,
+  canSendNewMessage,
+  checkBody,
+} from './rules.ts';
 import { GUESTBOOK_MAX_LENGTH, type GuestbookMessage } from './schema.ts';
 
 const message = (overrides: Partial<GuestbookMessage> = {}): GuestbookMessage => ({
@@ -59,5 +66,19 @@ describe('sending a new message', () => {
     expect(canSendNewMessage(message({ status: 'pending' }))).toBe(false);
     expect(canSendNewMessage(message({ status: 'approved' }))).toBe(false);
     expect(canSendNewMessage(message({ status: 'hidden' }))).toBe(false);
+  });
+});
+
+describe('owner moderation transitions', () => {
+  it('the Owner may approve only a Pending message', () => {
+    expect(canApproveMessage(message({ status: 'pending' }))).toBe(true);
+    expect(canApproveMessage(message({ status: 'approved' }))).toBe(false);
+    expect(canApproveMessage(message({ status: 'hidden' }))).toBe(false);
+  });
+
+  it('the Owner may hide only an Approved message', () => {
+    expect(canHideMessage(message({ status: 'approved' }))).toBe(true);
+    expect(canHideMessage(message({ status: 'pending' }))).toBe(false);
+    expect(canHideMessage(message({ status: 'hidden' }))).toBe(false);
   });
 });

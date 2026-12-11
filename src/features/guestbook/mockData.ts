@@ -1,4 +1,10 @@
-import { canEditMessage, canSendNewMessage, checkBody } from './rules.ts';
+import {
+  canApproveMessage,
+  canEditMessage,
+  canHideMessage,
+  canSendNewMessage,
+  checkBody,
+} from './rules.ts';
 import { guestbookMessageSchema, type GuestbookMessage, type GuestbookStatus } from './schema.ts';
 
 // PROTOTYPE PREVIEW ONLY. Messages are held in memory in the browser and are not connected to
@@ -8,7 +14,14 @@ import { guestbookMessageSchema, type GuestbookMessage, type GuestbookStatus } f
 const MOCK_LATENCY_MS = 400;
 
 export type GuestbookErrorCode =
-  'empty' | 'too_long' | 'exists' | 'hidden' | 'not_editable' | 'network';
+  | 'empty'
+  | 'too_long'
+  | 'exists'
+  | 'hidden'
+  | 'not_editable'
+  | 'not_found'
+  | 'invalid_transition'
+  | 'network';
 
 export class GuestbookError extends Error {
   constructor(readonly code: GuestbookErrorCode) {
@@ -39,6 +52,37 @@ function seedMessages(): GuestbookMessage[] {
       'Hẹn gặp lại bạn ở buổi lễ nhé! (mẫu)',
     ]),
     ...others('mau-thac-si', ['Chúc mừng thành tích của bạn! (mẫu)']),
+    // Messages waiting for Owner moderation (mock). They are not approved, so Guests do not see them.
+    {
+      id: 'demo-pending-1',
+      invitationId: 'demo',
+      authorName: 'Khách mời D',
+      isOwn: false,
+      body: 'Mong được gặp bạn trong buổi lễ! (mẫu)',
+      status: 'pending',
+      createdAt: at(2),
+      updatedAt: at(2),
+    },
+    {
+      id: 'demo-pending-2',
+      invitationId: 'demo',
+      authorName: 'Khách mời E',
+      isOwn: false,
+      body: 'Chúc mừng bạn đã hoàn thành chặng đường này. (mẫu)',
+      status: 'pending',
+      createdAt: at(1),
+      updatedAt: at(1),
+    },
+    {
+      id: 'demo-hidden-1',
+      invitationId: 'demo',
+      authorName: 'Khách mời F',
+      isOwn: false,
+      body: 'Lời chúc mẫu đã được ẩn bởi Owner. (mẫu)',
+      status: 'hidden',
+      createdAt: at(3),
+      updatedAt: at(3),
+    },
     {
       id: 'mau-thac-si-own-approved',
       invitationId: 'mau-thac-si',
@@ -157,6 +201,37 @@ export async function deleteGuestbookMessage(
   if (!current || !canEditMessage(current)) throw new GuestbookError('not_editable');
 
   return replace({ ...current, status: 'deleted' satisfies GuestbookStatus, updatedAt: nowIso() });
+}
+
+/** Owner view: every message that still exists, whatever its status. Deleted records are excluded. */
+export async function fetchOwnerGuestbook(invitationId: string): Promise<GuestbookMessage[]> {
+  return all()
+    .filter((message) => message.invitationId === invitationId && message.status !== 'deleted')
+    .sort(byCreatedAt)
+    .map((message) => guestbookMessageSchema.parse(message));
+}
+
+/** Owner approves a Pending message, or hides an Approved one. Nothing else is changed here. */
+export async function moderateGuestbookMessage(
+  invitationId: string,
+  id: string,
+  action: 'approve' | 'hide',
+  { fail = false }: { fail?: boolean } = {},
+): Promise<GuestbookMessage> {
+  await delay();
+  if (fail) throw new GuestbookError('network');
+
+  const current = all().find(
+    (message) => message.id === id && message.invitationId === invitationId,
+  );
+  if (!current) throw new GuestbookError('not_found');
+
+  if (action === 'approve') {
+    if (!canApproveMessage(current)) throw new GuestbookError('invalid_transition');
+    return replace({ ...current, status: 'approved', updatedAt: nowIso() });
+  }
+  if (!canHideMessage(current)) throw new GuestbookError('invalid_transition');
+  return replace({ ...current, status: 'hidden', updatedAt: nowIso() });
 }
 
 /**

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   deleteGuestbookMessage,
   fetchGuestbook,
+  fetchOwnerGuestbook,
   GuestbookError,
+  moderateGuestbookMessage,
   setOwnStatusForTests,
   submitGuestbookMessage,
   updateGuestbookMessage,
@@ -80,5 +82,76 @@ describe('guestbook mock store', () => {
       'network',
     );
     expect((await fetchGuestbook('gb-fail')).own?.body).toBe('Giữ nguyên');
+  });
+});
+
+describe('owner moderation in the mock store', () => {
+  it('the Owner list shows pending, approved and hidden messages, but not deleted ones', async () => {
+    const statuses = new Set((await fetchOwnerGuestbook('demo')).map((m) => m.status));
+    expect(statuses).toEqual(new Set(['pending', 'approved', 'hidden']));
+
+    const created = await submitGuestbookMessage('gb-owner-list', 'Sẽ bị xóa');
+    await deleteGuestbookMessage('gb-owner-list', created.id);
+    expect(await fetchOwnerGuestbook('gb-owner-list')).toEqual([]);
+  });
+
+  it('the Owner approves a Pending message, and the Guest then sees it', async () => {
+    const before = await fetchGuestbook('demo');
+    expect(before.approved.some((m) => m.id === 'demo-pending-2')).toBe(false);
+
+    const approved = await moderateGuestbookMessage('demo', 'demo-pending-2', 'approve');
+    expect(approved.status).toBe('approved');
+    const after = await fetchGuestbook('demo');
+    expect(after.approved.some((m) => m.id === 'demo-pending-2')).toBe(true);
+  });
+
+  it('the Owner hides an Approved message, and the Guest no longer sees it', async () => {
+    await moderateGuestbookMessage('demo', 'demo-pending-1', 'approve');
+    expect((await fetchGuestbook('demo')).approved.some((m) => m.id === 'demo-pending-1')).toBe(
+      true,
+    );
+
+    const hidden = await moderateGuestbookMessage('demo', 'demo-pending-1', 'hide');
+    expect(hidden.status).toBe('hidden');
+    expect((await fetchGuestbook('demo')).approved.some((m) => m.id === 'demo-pending-1')).toBe(
+      false,
+    );
+  });
+
+  it('approving a message that is not Pending is refused', async () => {
+    expect(await code(moderateGuestbookMessage('demo', 'demo-hidden-1', 'approve'))).toBe(
+      'invalid_transition',
+    );
+  });
+
+  it('hiding a message that is not Approved is refused', async () => {
+    expect(await code(moderateGuestbookMessage('demo', 'demo-hidden-1', 'hide'))).toBe(
+      'invalid_transition',
+    );
+  });
+
+  it('an unknown message id is refused', async () => {
+    expect(await code(moderateGuestbookMessage('demo', 'missing-id', 'approve'))).toBe('not_found');
+  });
+
+  it('a failed moderation leaves the message unchanged', async () => {
+    await expect(
+      moderateGuestbookMessage('demo', 'demo-hidden-1', 'approve', { fail: true }),
+    ).rejects.toBeInstanceOf(GuestbookError);
+    expect((await fetchOwnerGuestbook('demo')).find((m) => m.id === 'demo-hidden-1')?.status).toBe(
+      'hidden',
+    );
+  });
+
+  it('when the Owner approves the Guest\u2019s own pending message, the Guest can no longer edit it', async () => {
+    const created = await submitGuestbookMessage('gb-owner-own', 'Lời chúc của tôi');
+    await moderateGuestbookMessage('gb-owner-own', created.id, 'approve');
+    const { approved, own } = await fetchGuestbook('gb-owner-own');
+    expect(own?.status).toBe('approved');
+    expect(approved.some((m) => m.id === created.id)).toBe(true);
+    expect(await code(updateGuestbookMessage('gb-owner-own', created.id, 'Sửa'))).toBe(
+      'not_editable',
+    );
+    expect(await code(deleteGuestbookMessage('gb-owner-own', created.id))).toBe('not_editable');
   });
 });
