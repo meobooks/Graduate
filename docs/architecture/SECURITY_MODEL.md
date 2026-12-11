@@ -74,20 +74,37 @@ RLS policies, SQL table privileges, Data API exposure and `service_role` are sep
 | Data API exposure | Which schemas and tables the HTTP API serves | Project API settings | PHASE_0_1.md P0-08, P1-33 |
 | `service_role` | Bypasses RLS | Key held server-side | PHASE_0_1.md P1-31, P1-32 |
 
+#### 6.1.1 Phase 1 table privilege model `PROPOSED`
+
+| Role | Privilege on `owners` and `invitations` | Basis |
+|---|---|---|
+| `PUBLIC` | None. Any grant to `PUBLIC` applies to every role, so it must be revoked explicitly | `REVOKE ALL ... FROM PUBLIC` `DRAFT` |
+| `anon` | None | `REVOKE ALL ... FROM anon` `DRAFT` |
+| `authenticated` | `SELECT` only, granted explicitly | `GRANT SELECT ... TO authenticated` `DRAFT` |
+| Client write (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) for any client role | None | Writes go through Edge Functions `CONFIRMED` (Phase 1 rule) |
+
+- `PUBLIC` and `anon` are different. `anon` is a Supabase role that the anon key maps to, and `PUBLIC` is a pseudo-role that every role inherits. Revoking `anon` does not remove a grant made to `PUBLIC`, so both must be revoked and both must be checked.
+- A `GRANT` gives privilege, and a policy limits rows. A missing `GRANT` denies access even when a policy exists.
+- The privilege state is checked from the ACL in Phase 0 (P0-07) and after the migration in P1-14.
+
 ### 6.2 Phase 1 Owner read model `PROPOSED`
 
+This read model is `PROPOSED`. It is not a decision the Owner has approved, and it must be reviewed before any policy is created.
+
 - RLS is enabled on every exposed table in the `public` schema at creation time. `CONFIRMED` (Phase 1 rule), `DRAFT`
+- `PUBLIC` holds no table privilege on `owners` or `invitations`.
+- `anon` holds no table privilege on `owners` or `invitations`.
+- `authenticated` holds `SELECT` only, on `owners` and `invitations`.
 - An Owner can `SELECT` their own `owners` row where `auth_user_id = (SELECT auth.uid())`.
 - An Owner can `SELECT` only Invitations whose `owner_id` is their own profile ID.
-- `anon` holds no privilege on `owners` or `invitations`.
-- `authenticated` holds `SELECT` only. No client `INSERT`, `UPDATE` or `DELETE` in Phase 1. Writes go through Edge Functions.
+- No client `INSERT`, `UPDATE` or `DELETE` in Phase 1. Writes go through Edge Functions.
 - No broad `FOR ALL` policy.
 - Policies are not created on a table until they have been reviewed. `CONFIRMED` (Phase 1 rule). The policy text is in [PHASE_0_1.md](../implementation/PHASE_0_1.md#171-owner-read-policies-proposed).
 
 ### 6.3 Guests
 
 - Guests have no database role and therefore no RLS policy. `CONFIRMED`
-- Guest requests carry only the anon key to reach Edge Functions. Because `anon` has no table privilege, a Guest cannot read tables directly.
+- Guest requests carry only the anon key to reach Edge Functions. Because neither `PUBLIC` nor `anon` has a table privilege, a Guest cannot read tables directly.
 
 ### 6.4 Rules for future policies `DRAFT`
 
@@ -169,11 +186,11 @@ Additional rules:
 | Guest reads another Invitation's data | Session check of Guest, Invitation and status on every request; composite foreign keys | Phase 3, Phase 7 |
 | Owner reads another Owner's Invitation | RLS on owner-scoped tables; explicit check in Edge Functions | Phase 1 (P1-15, P1-17), Phase 7 |
 | Edge Function ownership bypass through `service_role` | Explicit ownership and lifecycle checks, section 9 | Phase 1 (P1-31, P1-32), Phase 7 |
-| Anonymous client reads Owner data | `anon` holds no table privilege; RLS denies by default | Phase 1 (P1-14) |
+| Anonymous client reads Owner data | `PUBLIC` and `anon` hold no table privilege; RLS denies by default | Phase 1 (P1-14) |
 | Authenticated client writes Owner data directly | No write grant and no write policy in Phase 1 | Phase 1 (P1-18 to P1-20) |
 | Default privileges expose new tables | Privilege review at baseline; explicit `REVOKE` | Phase 0 (P0-07), Phase 1 |
 | Data API exposes internal schema | Exposed-schema list restricted to `public`; `private` and `auth` excluded | Phase 0 (P0-08), Phase 1 (P1-33) |
-| Draft closed directly, skipping the lifecycle | CHECK on `closed_from_status` and guard trigger on status change | Phase 1 (P1-16) |
+| Draft closed directly, skipping the lifecycle | Primary control: `private.guard_invitation_status()` as a `BEFORE UPDATE` trigger. Secondary control: CHECK constraint on `closed_from_status` | Phase 1 (P1-16) |
 | Guest reads Pending or Rejected Shared Memories | Guest queries exclude them; no public storage | Phase 6, Phase 7 |
 | Guest downloads an original Album file | Originals private; signed URLs for derivatives only | Phase 4, Phase 7 |
 | Guest changes `status` or `published_version_id` | Column-level protection or RPC; Edge Function checks | Phase 2, Phase 7 |
