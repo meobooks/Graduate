@@ -1,0 +1,58 @@
+import { Tabs } from 'radix-ui';
+import { useParams } from 'react-router';
+import { useInvitation } from '../../features/invitations/queries.ts';
+import { statusLabels } from '../../features/invitations/schema.ts';
+import { Card } from '../../shared/components/Card.tsx';
+import { LoadError, Loading } from '../../shared/components/PageState.tsx';
+
+const sections = [
+  { value: 'overview', label: 'Tổng quan' },
+  { value: 'content', label: 'Nội dung' },
+  { value: 'guests', label: 'Khách mời' },
+];
+
+export function InvitationPage() {
+  const { invitationId } = useParams();
+  const { data, isPending, isError } = useInvitation(invitationId);
+
+  if (isPending) return <Loading />;
+  if (isError) return <LoadError />;
+  if (!data) return <h1 className="font-display text-2xl font-bold">Không tìm thấy thiệp mời</h1>;
+
+  return (
+    <>
+      <h1 className="font-display text-2xl font-bold">{data.title}</h1>
+      <Tabs.Root defaultValue="overview">
+        <Tabs.List aria-label="Quản lý thiệp mời" className="mb-4 flex gap-1">
+          {sections.map((section) => (
+            <Tabs.Trigger
+              key={section.value}
+              value={section.value}
+              className="rounded-full px-4 py-2 text-sm font-semibold text-muted data-[state=active]:bg-accent-soft data-[state=active]:text-accent"
+            >
+              {section.label}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+        <Tabs.Content value="overview">
+          <Card>
+            <dl className="grid grid-cols-2 gap-y-2">
+              <dt className="text-muted">Trạng thái</dt>
+              <dd>{statusLabels[data.status]}</dd>
+              <dt className="text-muted">Ngày tổ chức</dt>
+              <dd>{data.eventDate}</dd>
+              <dt className="text-muted">Múi giờ</dt>
+              <dd className="break-all">{data.eventTimezone}</dd>
+            </dl>
+          </Card>
+        </Tabs.Content>
+        <Tabs.Content value="content">
+          <Card>Trình chỉnh sửa nội dung sẽ được xây dựng ở giai đoạn sau.</Card>
+        </Tabs.Content>
+        <Tabs.Content value="guests">
+          <Card>Quản lý khách mời sẽ được xây dựng ở giai đoạn sau.</Card>
+        </Tabs.Content>
+      </Tabs.Root>
+    </>
+  );
+}

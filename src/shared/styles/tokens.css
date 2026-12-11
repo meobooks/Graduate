@@ -1,0 +1,40 @@
+/* GRADUATE design tokens. Palette direction is approved; exact values are proposed. */
+:root {
+  --color-white: #ffffff;
+  --color-soft-white: #fffbfc;
+  --color-cream: #fff6ec;
+  --color-baby-pink: #fde4eb;
+  --color-blush-pink: #f5bccb;
+  --color-dusty-rose: #b87485;
+  --color-deep-rose: #99495f; /* dusty rose darkened to stay readable as text */
+  --color-mocha: #77544a;
+  --color-deep-brown: #432c26;
+
+  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-heading: 'Quicksand', ui-rounded, system-ui, sans-serif;
+}
+
+/* Semantic tokens. Owner is calm and tidy; Guest is warmer and more decorative. */
+[data-theme='owner'] {
+  --surface: var(--color-soft-white);
+  --card: var(--color-white);
+  --ink: var(--color-deep-brown);
+  --muted: var(--color-mocha);
+  --accent: var(--color-deep-rose);
+  --accent-soft: var(--color-baby-pink);
+  --line: var(--color-blush-pink);
+  --radius: 0.875rem;
+  --shadow: 0 1px 3px rgb(67 44 38 / 0.08);
+}
+
+[data-theme='guest'] {
+  --surface: var(--color-cream);
+  --card: var(--color-soft-white);
+  --ink: var(--color-deep-brown);
+  --muted: var(--color-mocha);
+  --accent: var(--color-deep-rose);
+  --accent-soft: var(--color-baby-pink);
+  --line: var(--color-dusty-rose);
+  --radius: 1.5rem;
+  --shadow: 0 12px 30px rgb(153 73 95 / 0.16);
+}

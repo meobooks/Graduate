@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* `inline` makes utilities read the variables of the nearest themed ancestor. */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-line: var(--line);
+  --radius-token: var(--radius);
+  --shadow-token: var(--shadow);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent, #99495f);
+  outline-offset: 2px;
+}
+
+.guest-backdrop {
+  background-image:
+    radial-gradient(circle at 12% 8%, var(--color-baby-pink) 0 5rem, transparent 9rem),
+    radial-gradient(circle at 95% 30%, var(--color-baby-pink) 0 4rem, transparent 10rem),
+    linear-gradient(var(--color-soft-white), var(--surface));
+}
+
+/* A strip of washi tape on scrapbook cards. */
+.taped {
+  position: relative;
+}
+.taped::before {
+  content: '';
+  position: absolute;
+  top: -0.6rem;
+  left: 50%;
+  width: 5rem;
+  height: 1.25rem;
+  transform: translateX(-50%) rotate(-3deg);
+  background: var(--color-blush-pink);
+  opacity: 0.8;
+}
