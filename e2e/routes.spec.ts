@@ -47,26 +47,27 @@ for (const route of routes) {
 
 test('in-app navigation stays under the base path', async ({ page }) => {
   const heading = (name: string) => expect(page.getByRole('heading', { level: 1, name }));
-  const path = () => new URL(page.url()).pathname;
+  const atPath = (rest: string) =>
+    expect(page).toHaveURL((url) => url.pathname === `${base}${rest}`, { timeout: 10_000 });
 
   await page.goto('');
   await page.getByRole('link', { name: 'Thiệp mời dành cho khách' }).click();
   await heading('Lễ tốt nghiệp (mẫu)').toBeVisible();
-  expect(path()).toBe(`${base}i/demo`);
+  await atPath('i/demo');
 
   await page.getByRole('link', { name: 'Đăng nhập khách mời' }).click();
   await heading('Đăng nhập khách mời').toBeVisible();
-  expect(path()).toBe(`${base}i/demo/login`);
+  await atPath('i/demo/login');
 
   await page.getByRole('link', { name: 'Quay lại thiệp mời' }).click();
   await heading('Lễ tốt nghiệp (mẫu)').toBeVisible();
-  expect(path()).toBe(`${base}i/demo`);
+  await atPath('i/demo');
 
   await page.goto('owner');
   await page.getByRole('link', { name: 'Quản lý thiệp mời' }).click();
   await heading('Thiệp mời').toBeVisible();
   await page.getByRole('link', { name: /Lễ tốt nghiệp/ }).click();
-  expect(path()).toBe(`${base}owner/invitations/demo`);
+  await atPath('owner/invitations/demo');
   await page.getByRole('tab', { name: 'Khách mời' }).click();
   await expect(page.getByRole('tabpanel')).toContainText('Quản lý khách mời');
 });
