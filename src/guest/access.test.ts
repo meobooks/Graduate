@@ -9,6 +9,8 @@ describe('guestViewFor', () => {
       canLogin: true,
       canRsvp: true,
       canGuestbook: true,
+      canAlbum: true,
+      albumNotice: '',
       fallbackHeading: '',
       notice: null,
     });
@@ -21,6 +23,7 @@ describe('guestViewFor', () => {
     expect(view.canLogin).toBe(true);
     expect(view.canRsvp).toBe(false);
     expect(view.canGuestbook).toBe(false);
+    expect(view.canAlbum).toBe(false);
     expect(view.notice).toContain('lưu niệm');
   });
 
@@ -31,6 +34,7 @@ describe('guestViewFor', () => {
     expect(view.canLogin).toBe(false);
     expect(view.canRsvp).toBe(false);
     expect(view.canGuestbook).toBe(false);
+    expect(view.canAlbum).toBe(false);
     expect(view.fallbackHeading).toBe('Thiệp mời đã đóng');
   });
 
@@ -41,6 +45,7 @@ describe('guestViewFor', () => {
     expect(view.canLogin).toBe(false);
     expect(view.canRsvp).toBe(false);
     expect(view.canGuestbook).toBe(false);
+    expect(view.canAlbum).toBe(false);
     expect(view.fallbackHeading).toBe('Thiệp mời chưa sẵn sàng');
   });
 });

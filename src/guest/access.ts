@@ -13,6 +13,10 @@ export interface GuestView {
   canRsvp: boolean;
   /** Whether the Guest may read approved messages and write one. PRODUCT_SPEC lifecycle table. */
   canGuestbook: boolean;
+  /** Whether the Guest may open the Graduate Album. Keepsake: OPEN QUESTION (which Album media stay public). */
+  canAlbum: boolean;
+  /** Why the Album is not shown, when it is not shown. */
+  albumNotice: string;
   /** Heading used instead of the title when the title is hidden. */
   fallbackHeading: string;
   /** Plain notice shown to the Guest, or null when there is nothing to say. */
@@ -28,6 +32,8 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         canLogin: true,
         canRsvp: true,
         canGuestbook: true,
+        canAlbum: true,
+        albumNotice: '',
         fallbackHeading: '',
         notice: null,
       };
@@ -38,6 +44,8 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         canLogin: true,
         canRsvp: false,
         canGuestbook: false,
+        canAlbum: false,
+        albumNotice: 'Album chưa hiển thị ở trạng thái lưu niệm.',
         fallbackHeading: '',
         notice:
           'Thiệp mời đang ở trạng thái lưu niệm. Xác nhận tham dự, lời chúc và tải lên đã tắt.',
@@ -49,6 +57,8 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         canLogin: false,
         canRsvp: false,
         canGuestbook: false,
+        canAlbum: false,
+        albumNotice: 'Thiệp mời này đã đóng nên Album không hiển thị.',
         fallbackHeading: 'Thiệp mời đã đóng',
         notice:
           'Thiệp mời này đã đóng. Vui lòng liên hệ người gửi thiệp nếu bạn cần thêm thông tin.',
@@ -60,6 +70,8 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         canLogin: false,
         canRsvp: false,
         canGuestbook: false,
+        canAlbum: false,
+        albumNotice: 'Thiệp mời này chưa mở cho khách mời nên Album chưa hiển thị.',
         fallbackHeading: 'Thiệp mời chưa sẵn sàng',
         notice: 'Thiệp mời này hiện chưa mở cho khách mời.',
       };

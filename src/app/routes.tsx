@@ -70,6 +70,12 @@ export const routes: RouteObject[] = [
               Component: (await import('../guest/pages/GuestLoginPage.tsx')).GuestLoginPage,
             }),
           },
+          {
+            path: 'album',
+            lazy: async () => ({
+              Component: (await import('../guest/pages/GuestAlbumPage.tsx')).GuestAlbumPage,
+            }),
+          },
         ],
       },
       { path: '*', Component: NotFoundPage },
