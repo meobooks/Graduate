@@ -15,26 +15,38 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
       VITE_BASE_PATH: /Graduate/
+
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: bash scripts/ci-run.sh npm ci --no-audit --no-fund
-      - uses: actions/configure-pages@v5
+
+      - name: Install dependencies
+        run: bash scripts/ci-run.sh npm ci --no-audit --no-fund
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
         with:
           enablement: true
-      - run: bash scripts/ci-run.sh npm run build
-      - uses: actions/upload-pages-artifact@v4
+
+      - name: Build
+        run: bash scripts/ci-run.sh npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
         with:
           path: dist
-      - uses: actions/deploy-pages@v4
+
+      - name: Deploy
         id: deployment
+        uses: actions/deploy-pages@v4
