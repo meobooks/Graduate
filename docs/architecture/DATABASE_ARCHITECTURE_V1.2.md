@@ -29,6 +29,8 @@ The model has 18 tables. Table 17 (`rsvp_settings`) was added for the Phase 5 RS
 | 17 | `rsvp_settings` | 5 | RSVP open switch per Invitation |
 | 18 | `shared_memory_settings` | 6 | Shared Memories submission switch per Invitation |
 
+Business writes from Owner and Guest clients go through Supabase Edge Functions (ADR-012). The frontend does not write business tables through the Supabase Data API. Internal database logic, such as triggers and transactional logic, is not restricted by that decision. RLS policies and database constraints remain defense-in-depth. Reads may use Data API access under RLS. Whether Guest reads may do so is `OPEN QUESTION` (see [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) section 5). The schema in this document is a design and is not deployed. `DRAFT`
+
 ## 2. Entity relationships
 
 ```mermaid
@@ -213,7 +215,8 @@ Normalization rules (ADR-OQ-06) also remain open, so `normalized_name` has no de
 | `sort_order` | `integer` NOT NULL | Reorder must be safe |
 | `duration_ms` | `integer` NULL | Required for ready videos |
 | `edit_spec` | `jsonb` NOT NULL DEFAULT `'{}'` | Crop, rotate, trim, thumbnail; original is never changed |
-| `original_storage_path` / `display_storage_path` | `text` | Originals are private |
+| `original_storage_path` | `text` NOT NULL | Preserved original; private. Matches PHASE_4 section 4. `DRAFT` |
+| `display_storage_path` | `text` NULL | Display derivative; NULL until generated. Derivative generation never overwrites the original. `DRAFT` |
 | `deletion_status` / `deleted_at` | | See section 5 |
 
 Constraints `DRAFT`:
@@ -338,12 +341,15 @@ Submissions need the Invitation to be `published` and this switch to be true (PH
 | `id` | `uuid` PK | |
 | `invitation_id` / `submission_id` | `uuid` NOT NULL | |
 | `media_type` | `text` NOT NULL | `image` or `video` |
-| `storage_path` | `text` NOT NULL | Private bucket `shared-memories`. One path only: no separate original or display-derivative path is defined yet (`OPEN QUESTION`, PHASE_6 section 9) |
+| `original_storage_path` | `text` | Preserved original file. Never overwritten by derivative generation (ADR-013). Nullability and population timing: `OPEN QUESTION` |
+| `display_storage_path` | `text` | Optimized derivative intended for display (ADR-013). Nullability and population timing: `OPEN QUESTION` |
 | `mime_type` / `byte_size` | | Validation limits `OPEN QUESTION` |
 | `sort_order` | `integer` NOT NULL | |
 | `deletion_status` / `deleted_at` | | See section 5 |
 
 `FOREIGN KEY (invitation_id, submission_id) REFERENCES shared_memory_submissions (invitation_id, id)`. A media row cannot exist before its submission row, so the upload sequence creates the parent first (PHASE_6 section 6). `DRAFT`
+
+Both fields belong to this table (ADR-013). The table has no media processing status field and no verification state field. ADR-013 requires an uploaded object to be verified before the media is treated as ready, but how that state is recorded is `OPEN QUESTION`, and no column is added for it here. Moderation status is on `shared_memory_submissions` (3.14). It is separate from media processing readiness (ADR-013).
 
 ### 3.16 `notifications` (Phase 5)
 
@@ -404,6 +410,18 @@ Cover validation (image, ready, not deleted) is enforced in the transaction that
 ### 4.5 Append-only and immutable tables
 
 `invitation_versions` and `rsvp_history` reject `UPDATE` and `DELETE` through triggers. Corrections are made by new rows. `DRAFT`
+
+### 4.6 Lifecycle data retention `CONFIRMED` rules, mechanism `DRAFT`
+
+These rules come from PRODUCT_SPEC section 4:
+
+- A Draft cannot be closed directly.
+- Invitations never expire or are deleted automatically.
+- Closing never deletes data. The URL is unchanged.
+- A closed Invitation can return only to the state stored in `closed_from_status`. Section 3.2 constrains this.
+- Keepsake disables RSVP, Guestbook, Countdown, Shared Memories submissions and uploads. This is a feature rule and does not delete existing rows.
+
+Restore creates a new version and does not change other domain tables (ADR-004, ADR-008). Whether Shared Memories submissions are refused while Closed is `DRAFT` (PHASE_6 section 8.1) and is not yet confirmed.
 
 ## 5. Two-phase deletion for media
 
@@ -469,3 +487,11 @@ When the current media is deleted, the server selects the nearest valid media in
 | Reorder: whether deleted rows are renumbered | `OPEN QUESTION` |
 | `video_position_ms` after fallback to another video | `OPEN QUESTION` |
 | Guestbook: Owner hide of a pending message; restore of a Deleted message | `OPEN QUESTION` |
+| Shared Memories original and display path nullability and population timing | `OPEN QUESTION` |
+| Shared Memories verification: trigger, performing component, and how verified state is recorded | `OPEN QUESTION` |
+| Media processing readiness for Shared Memories media (no field defined) | `OPEN QUESTION` |
+| Whether Guest reads use Edge Functions only or RLS-protected Data API access | `OPEN QUESTION` |
+| Permitted operations per Invitation lifecycle state for Edge Function writes (ADR-OQ-18) | `OPEN QUESTION` |
+| Signed URL lifetime, revocation and outstanding URL behaviour | `OPEN QUESTION` |
+| Orphan-file cleanup and rejected-file retention | `OPEN QUESTION` |
+| Video transcoding and derivative-generation infrastructure | `OPEN QUESTION` |
