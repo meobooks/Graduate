@@ -88,6 +88,47 @@ Related: [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md) · [DA
 - **Decision:** During the graduation date in the event timezone, the countdown shows a celebration state. After that date ends, it shows "Sự kiện đã diễn ra".
 - **Consequences:** The schema stores a date without a time, so the countdown targets 00:00 of the event date in the event timezone.
 
+### ADR-012: Business writes through Supabase Edge Functions
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-11)
+- **Context:** Owners and Guests both change data in the product. The frontend must not be the authority for business mutations.
+- **Decision:**
+  1. All client-originated business writes from both Owner and Guest go through Supabase Edge Functions.
+  2. The frontend does not directly mutate business tables through the Supabase Data API.
+  3. Reads may use suitable Supabase client or Data API access with RLS.
+  4. Edge Functions authenticate and authorize the caller before performing a business mutation.
+  5. RLS and database constraints remain defense-in-depth. Edge Functions do not replace them.
+  6. `service_role` and other privileged secrets are never exposed to the frontend.
+  7. Any privileged server-side operation performs explicit authorization checks.
+  8. This decision does not prohibit internal database operations such as triggers or transactional database logic.
+  9. Direct binary upload to Storage, using a signed upload URL issued by an authorized Edge Function, is permitted under the upload flow in ADR-013.
+- **Consequences:**
+  - Business database writes are routed through Edge Functions. Binary file upload may go directly from the frontend to Storage using an authorized signed upload URL. These are different concerns and are not in conflict.
+  - Read access is not restricted by this ADR. Whether Guest reads remain Edge-Function-only or may use RLS-protected Data API reads is an `OPEN QUESTION`.
+  - Which operations each Invitation lifecycle state permits for Edge Function writes is `OPEN QUESTION` (ADR-OQ-18). This ADR does not resolve it.
+- **Related documents:** [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md), [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md), [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md)
+
+### ADR-013: Shared Memories original and display storage paths
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-11)
+- **Context:** Shared Memories media needs a preserved original file and a separate optimized file for display. Upload authorization and binary transfer must be separated.
+- **Decision:**
+  1. The `shared_memory_media` table distinguishes `original_storage_path` from `display_storage_path`.
+  2. Both fields belong to `shared_memory_media`.
+  3. `original_storage_path` identifies the preserved original uploaded file.
+  4. `display_storage_path` identifies the optimized derivative intended for display.
+  5. The original file is not overwritten by derivative generation.
+  6. The frontend requests upload authorization from an Edge Function.
+  7. The Edge Function authenticates and authorizes the caller, validates the applicable upload rules, and issues a signed upload URL.
+  8. The frontend uploads the binary file directly to Supabase Storage using that URL.
+  9. Issuing a signed upload URL does not by itself prove that the upload completed successfully.
+  10. The upload flow must eventually verify the uploaded object before treating the media item as ready for subsequent processing or display.
+- **Consequences:**
+  - The two-field distinction is confirmed. It is not a choice between one field and two.
+  - Moderation state (Pending, Approved, Rejected) and media processing state (whether an original or display derivative has been successfully processed and is available) are separate concerns. This ADR does not introduce a status column or table for either.
+  - Not decided by this ADR, and still `OPEN QUESTION`: upload limits, file size, MIME allowlist and video duration; signed URL lifetime, revocation limitations and outstanding URL behaviour after permission changes; media-processing lifecycle, retry and failure handling; orphan-file cleanup; rejected-file retention; video transcoding and derivative-generation infrastructure; the exact path format and bucket naming; and Guest authentication and session verification details.
+- **Related documents:** [PHASE_6.md](../implementation/PHASE_6.md), [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md), [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md)
+
 ## Proposed decisions (not confirmed)
 
 These are design proposals. Each stays `PROPOSED` until the Owner confirms it and it is moved to the confirmed list.
