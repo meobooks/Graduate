@@ -144,7 +144,7 @@ An Owner reset is the only password-change path defined in this phase. Whether a
 | ID | Test | Expected |
 |---|---|---|
 | P3-01 | Create a Guest for an Invitation | Row created with `active` status and a password hash, not plaintext |
-| P3-02 | Duplicate normalized name in the same Invitation | Rejected by unique index |
+| P3-02 | Duplicate normalized name in the same Invitation | Rejected by the selected unique index, scoped to one Invitation. **Blocked:** no index variant is chosen. It runs only after ADR-OQ-01 is decided, the chosen variant is implemented, and ADR-OQ-06 defines `normalized_name`. `NOT IMPLEMENTED` |
 | P3-03 | Same name in a different Invitation | Allowed |
 | P3-04 | Login with correct credentials | Session token returned once; `guest_sessions` stores hash only |
 | P3-05 | Login with wrong password | Generic error; no session |
@@ -170,6 +170,7 @@ P3-16 is a precondition check and must pass before any password is stored.
 - All tests pass with results recorded.
 - No raw token or password is found in the database or in logs.
 - Cross-Invitation requests are refused in every Guest-facing function.
+- Guest name uniqueness is enforced per Invitation only. P3-02 counts as passed only after ADR-OQ-01 is decided, the selected unique index is implemented, and P3-02 is run and recorded. Until then, the acceptance criteria are not met for name uniqueness, and no index variant is treated as the default.
 - The `OPEN QUESTION` items that affect the schema are decided by the Owner first: ADR-OQ-01 (deleted-name reuse), ADR-OQ-02 (session duration) and ADR-OQ-06 (normalization). ADR-OQ-03 (session storage) and ADR-OQ-04 (password change) are decided before client and password-change work.
 
 ## 10. Rollback and recovery
