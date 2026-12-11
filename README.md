@@ -8,7 +8,7 @@ GRADUATE is a website for graduation invitations ("thiệp mời tốt nghiệp"
 
 | Area | Status | Evidence |
 |---|---|---|
-| Frontend foundation (tooling, tokens, placeholder routes, mock data) | `IMPLEMENTED` | `src/`; [CI run](https://github.com/meobooks/Graduate/actions/runs/48702855893) on commit `f0a5d59` |
+| Frontend foundation (tooling, tokens, placeholder routes, mock data) | `IMPLEMENTED` | `src/`; [CI run](https://github.com/meobooks/Graduate/actions/runs/48717648545) on commit `9ce191e`, which passed every step (`npm ci`, format, lint, typecheck, unit tests, build, Playwright E2E). Later commits change only documentation |
 | Countdown component | `VERIFIED` by automated tests | `src/features/countdown/`; same CI run |
 | Owner Dashboard and Guest UI features | `NOT IMPLEMENTED` | Placeholder pages only |
 | Database schema and migrations | `NOT IMPLEMENTED` | No migration files exist. Schema is `DRAFT` only |
