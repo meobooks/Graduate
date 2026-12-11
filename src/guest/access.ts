@@ -11,6 +11,8 @@ export interface GuestView {
   canLogin: boolean;
   /** Whether the Guest may send an RSVP. PRODUCT_SPEC section 7: disabled in Keepsake. */
   canRsvp: boolean;
+  /** Whether the Guest may read approved messages and write one. PRODUCT_SPEC lifecycle table. */
+  canGuestbook: boolean;
   /** Heading used instead of the title when the title is hidden. */
   fallbackHeading: string;
   /** Plain notice shown to the Guest, or null when there is nothing to say. */
@@ -25,6 +27,7 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         showsCountdown: showsCountdown(status),
         canLogin: true,
         canRsvp: true,
+        canGuestbook: true,
         fallbackHeading: '',
         notice: null,
       };
@@ -34,6 +37,7 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         showsCountdown: false,
         canLogin: true,
         canRsvp: false,
+        canGuestbook: false,
         fallbackHeading: '',
         notice:
           'Thiệp mời đang ở trạng thái lưu niệm. Xác nhận tham dự, lời chúc và tải lên đã tắt.',
@@ -44,6 +48,7 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         showsCountdown: false,
         canLogin: false,
         canRsvp: false,
+        canGuestbook: false,
         fallbackHeading: 'Thiệp mời đã đóng',
         notice:
           'Thiệp mời này đã đóng. Vui lòng liên hệ người gửi thiệp nếu bạn cần thêm thông tin.',
@@ -54,6 +59,7 @@ export function guestViewFor(status: InvitationStatus): GuestView {
         showsCountdown: false,
         canLogin: false,
         canRsvp: false,
+        canGuestbook: false,
         fallbackHeading: 'Thiệp mời chưa sẵn sàng',
         notice: 'Thiệp mời này hiện chưa mở cho khách mời.',
       };
