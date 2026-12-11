@@ -179,6 +179,15 @@ Additional rules:
 - It is never committed to the repository. `CONFIRMED`
 - An Edge Function that skips any step above is a security defect, even if RLS would have refused the same request from a client.
 
+### 9.1 Owner and Guest authorization boundary (Phase 4 and 5) `DRAFT`
+
+These are required security properties. The mechanisms are not implemented. The referenced tests are blocked (`NOT IMPLEMENTED`).
+
+- **Owner actions** are authorized against the authenticated Owner's own Invitation. The Edge Function resolves the verified Supabase Auth token to one `owners` row, then checks that the target Invitation's `owner_id` equals that row. The check applies to Album, media and Guestbook moderation actions (P4-20, P5-22).
+- **Guest actions** are authorized against the Guest identified by the verified session token, not by a `guest_id` supplied in the request. A client-supplied `guest_id` that does not match the session is refused. Progress updates (P4-21) and Guestbook edits and deletes (P5-23) are checked this way.
+- **Server-side checks apply to `service_role`.** Edge Functions use `service_role`, which bypasses RLS. Owner and Guest ownership and scope must therefore be checked explicitly in every Edge Function, as section 9 requires. RLS does not protect a request that goes through `service_role`.
+- **Scope of these tests.** P4-21 covers progress updates only. It does not verify that a Guest can read another Guest's progress. Read isolation for Guest data is covered separately (for example P5-27, whose visibility rule is an OPEN QUESTION).
+
 ## 10. Threat model
 
 | Threat | Mitigation | Verified in |
@@ -193,6 +202,10 @@ Additional rules:
 | Draft closed directly, skipping the lifecycle | Primary control: `private.guard_invitation_status()` as a `BEFORE UPDATE` trigger. Secondary control: CHECK constraint on `closed_from_status` | Phase 1 (P1-16) |
 | Guest reads Pending or Rejected Shared Memories | Guest queries exclude them; no public storage | Phase 6, Phase 7 |
 | Guest downloads an original Album file | Originals private; signed URLs for derivatives only | Phase 4, Phase 7 |
+| Owner A uploads, reorders, deletes or otherwise manages Owner B's Album or media | Owner resolved from verified token; the Edge Function checks that the target Invitation's `owner_id` is the Owner, before any `service_role` read or write (section 9.1) | Required by Phase 4 (P4-20). Blocked, not verified |
+| Owner A moderates Guestbook messages in Owner B's Invitation | Same Owner-to-Invitation check on every moderation action (section 9.1) | Required by Phase 5 (P5-22). Blocked, not verified |
+| Guest A updates Album progress for Guest B in the same Invitation | Progress written only for the `guest_id` of the verified session; a client-supplied `guest_id` is not trusted (section 9.1) | Required by Phase 4 (P4-21). Blocked, not verified. Tests updates only, not read isolation |
+| Guest A edits or deletes Guest B's Guestbook message | Edit and delete act only on a message whose `guest_id` matches the verified session, and only while the message is pending (section 9.1) | Required by Phase 5 (P5-23). Blocked, not verified |
 | Guest changes `status` or `published_version_id` | Column-level protection or RPC; Edge Function checks | Phase 2, Phase 7 |
 | Brute-force login | Rate limiting, lockout, generic errors | Phase 3, Phase 7 |
 | Token theft from the database | Only hashes stored | Phase 3 |
@@ -213,6 +226,9 @@ The full audit is in [PHASE_7.md](../implementation/PHASE_7.md). Items:
 - SECURITY DEFINER functions reviewed.
 - Storage policies reviewed.
 - Cross-Invitation tests passed.
+- Owner-to-Invitation checks present in every Owner Edge Function for Album, media and Guestbook moderation, including `service_role` paths (P4-20, P5-22).
+- Guest-to-session checks present for progress updates and Guestbook edit and delete (P4-21, P5-23).
+- Guest read isolation tested separately from write isolation (P5-27, visibility `OPEN QUESTION`).
 - Privacy tests for Pending and Rejected content passed.
 - Logs contain no secrets.
 
