@@ -20,14 +20,14 @@ jobs:
           node-version-file: .nvmrc
       # No lockfile is committed yet; switch to `npm ci` once package-lock.json is added.
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+        run: bash scripts/ci-run.sh npm install --no-audit --no-fund
+      - run: bash scripts/ci-run.sh npm run format:check
+      - run: bash scripts/ci-run.sh npm run lint
+      - run: bash scripts/ci-run.sh npm run typecheck
+      - run: bash scripts/ci-run.sh npm test
+      - run: bash scripts/ci-run.sh npm run build
+      - run: bash scripts/ci-run.sh npx playwright install --with-deps chromium
+      - run: bash scripts/ci-run.sh npm run test:e2e
       - uses: actions/upload-artifact@v6
         if: always()
         with:
