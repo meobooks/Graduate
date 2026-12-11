@@ -9,7 +9,7 @@ export function InvitationsPage() {
 
   return (
     <>
-      <h1 className="font-display text-2xl font-bold">Thiệp mời</h1>
+      <h1 className="font-display text-title font-bold">Thiệp mời</h1>
       {isPending && <Loading />}
       {isError && <LoadError />}
       {data?.map((invitation) => (

@@ -33,7 +33,7 @@ export function OwnerLayout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
+      <main className="mx-auto max-w-4xl space-y-stack px-page-x py-page-y">
         <Outlet />
       </main>
     </div>

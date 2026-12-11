@@ -10,7 +10,8 @@ GRADUATE is a website for graduation invitations ("thiệp mời tốt nghiệp"
 |---|---|---|
 | Frontend foundation (tooling, tokens, placeholder routes, mock data) | `IMPLEMENTED` | `src/`; [CI run](https://github.com/meobooks/Graduate/actions/runs/48717648545) on commit `9ce191e`, which passed every step (`npm ci`, format, lint, typecheck, unit tests, build, Playwright E2E). Later commits change only documentation |
 | Countdown component | `VERIFIED` by automated tests | `src/features/countdown/`; same CI run |
-| Owner Dashboard and Guest UI features | `NOT IMPLEMENTED` | Placeholder pages only |
+| Guest Shared Memories page | `PROTOTYPE`, mock data only | `src/features/memories/`; see PHASE_6 section 11.1. Not verified in CI |
+| Other Owner Dashboard and Guest UI features, including RSVP and Guestbook | `NOT IMPLEMENTED` | No RSVP or Guestbook code exists in this repository |
 | Database schema and migrations | `NOT IMPLEMENTED` | No migration files exist. Schema is `DRAFT` only |
 | Supabase project | Exists, not connected | Reported by the Owner on 2026-12-11; not checked from this repository |
 | Edge Functions | `NOT IMPLEMENTED` | No function code exists |

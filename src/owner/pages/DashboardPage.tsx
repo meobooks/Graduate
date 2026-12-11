@@ -8,7 +8,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <h1 className="font-display text-2xl font-bold">Tổng quan</h1>
+      <h1 className="font-display text-title font-bold">Tổng quan</h1>
       {isPending && <Loading />}
       {isError && <LoadError />}
       {data && (

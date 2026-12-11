@@ -16,6 +16,12 @@ const types = {
 
 createServer(async (request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+  // Pages redirects the project root without a trailing slash.
+  if (base !== '/' && pathname === base.slice(0, -1)) {
+    response.writeHead(301, { location: base });
+    response.end();
+    return;
+  }
   let file = '';
   if (pathname.startsWith(base)) {
     file = normalize(join(root, pathname.slice(base.length) || 'index.html'));

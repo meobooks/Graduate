@@ -216,6 +216,35 @@ Approved content is visible to permitted Guests in the `published` state only. T
 | P6-25 | Staging submission (if the staging option is chosen) requested by the moderation queue or a Guest | Not returned. **Blocked:** Edge Function. Applies only if a staging status or table is chosen |
 | P6-26 | Submission rejected with an empty or whitespace-only reason | Rejected by CHECK. Schema-level |
 
+## 11.1 Guest UI prototype (mock data only)
+
+The Guest Shared Memories page at `/i/:invitationRef/memories` is a front-end prototype. It uses an in-memory mock (`src/features/memories/mockApi.ts`) and no Supabase, Storage, Edge Function or authentication. It proves none of the tests in section 11.
+
+Implemented only from `CONFIRMED` rules (PRODUCT_SPEC section 10 and section 4):
+
+- Approved content is shown to Guests in `published`. Sender and send date are absent from the Guest view models; the Zod schemas reject `guest_id` and dates.
+- Keepsake: the page requests and shows nothing, and offers no upload. Draft: no access.
+- Guest sends several files, sorts, previews and removes them before sending, and must tick consent. Guest can withdraw a Pending submission.
+- The Guest sees their own Pending, Approved and Rejected submissions with those status names.
+- The Owner's on/off switch hides the form when off.
+- No download control. Images only. No video upload.
+
+Deliberately not decided (each remains `OPEN QUESTION`; the prototype takes no position):
+
+| Topic | Prototype behaviour |
+|---|---|
+| Page layout and flip-book paging (ADR-OQ-09) | Each Approved submission is one scrapbook card, in list order. No paging or flipping |
+| Upload limits: count, size, MIME, duration (ADR-OQ-05) | None enforced. The file picker only offers `image/*` because video is out of scope |
+| Closed: whether Shared Memories are hidden (section 8.1, `DRAFT`) | Shows the closed notice and no memory content, matching the confirmed closed-invitation notice |
+| Approved but display derivative not yet available (processing lifecycle, open in ADR-013) | Not modelled. Every mock Approved item is displayable, and no rule for hiding or placeholder-showing unready items is chosen |
+| Storage paths (ADR-013 confirms separate original and display paths; the path format is open) | No storage and no path handling; mock images are inline placeholders, not photographs |
+| Consent wording (section 5) | Placeholder sentence |
+| Whether a Guest sees the rejection reason | Not shown |
+| Status names `withdrawn`, `deleted`, `draft` | A withdrawn submission simply leaves the Guest's list |
+| Default of `memories_submission_open` | Mock default is on; `?mock=submissions-off` shows the off state |
+
+Mock controls for demos and tests: `?mock=load-error-once`, `submit-error-once`, `empty`, `submissions-off`.
+
 ## 12. Acceptance criteria
 
 - Schema-level tests (P6-04, P6-10, P6-24, P6-26) pass with results recorded, once run against a test database. This document does not run them.

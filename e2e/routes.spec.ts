@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const base = process.env.VITE_BASE_PATH ?? '/';
+
 const routes = [
   { name: 'home', path: '', heading: 'GRADUATE' },
   { name: 'owner-dashboard', path: 'owner', heading: 'Tổng quan' },
@@ -14,8 +16,19 @@ for (const route of routes) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
-    // A direct visit exercises the GitHub Pages 404.html fallback for deep links.
-    await page.goto(route.path);
+    // Every same-origin file must come from under the base path and load successfully.
+    const badAssets: string[] = [];
+    page.on('response', (response) => {
+      const url = new URL(response.url());
+      if (url.hostname !== 'localhost' || response.request().resourceType() === 'document') return;
+      if (!url.pathname.startsWith(base) || response.status() >= 400) {
+        badAssets.push(`${response.status()} ${url.pathname}`);
+      }
+    });
+
+    // Direct visits to nested routes go through 404.html, which Pages serves with status 404.
+    const response = await page.goto(route.path);
+    expect(response?.status()).toBe(route.path === '' ? 200 : 404);
     await expect(page.getByRole('heading', { level: 1, name: route.heading })).toBeVisible();
 
     const overflow = await page.evaluate(
@@ -23,10 +36,46 @@ for (const route of routes) {
     );
     expect(overflow).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
+    expect(badAssets).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: route.heading })).toBeVisible();
 
     await page.screenshot({ path: `screenshots/${route.name}.png`, fullPage: true });
   });
 }
+
+test('in-app navigation stays under the base path', async ({ page }) => {
+  const heading = (name: string) => expect(page.getByRole('heading', { level: 1, name }));
+  const path = () => new URL(page.url()).pathname;
+
+  await page.goto('');
+  await page.getByRole('link', { name: 'Thiệp mời dành cho khách' }).click();
+  await heading('Lễ tốt nghiệp (mẫu)').toBeVisible();
+  expect(path()).toBe(`${base}i/demo`);
+
+  await page.getByRole('link', { name: 'Đăng nhập khách mời' }).click();
+  await heading('Đăng nhập khách mời').toBeVisible();
+  expect(path()).toBe(`${base}i/demo/login`);
+
+  await page.getByRole('link', { name: 'Quay lại thiệp mời' }).click();
+  await heading('Lễ tốt nghiệp (mẫu)').toBeVisible();
+  expect(path()).toBe(`${base}i/demo`);
+
+  await page.goto('owner');
+  await page.getByRole('link', { name: 'Quản lý thiệp mời' }).click();
+  await heading('Thiệp mời').toBeVisible();
+  await page.getByRole('link', { name: /Lễ tốt nghiệp/ }).click();
+  expect(path()).toBe(`${base}owner/invitations/demo`);
+  await page.getByRole('tab', { name: 'Khách mời' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Quản lý khách mời');
+});
+
+test('project root without a trailing slash reaches the home page', async ({ page }) => {
+  test.skip(base === '/', 'only applies to a project site');
+  await page.goto(`http://localhost:4173${base.slice(0, -1)}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'GRADUATE' })).toBeVisible();
+});
 
 test('unknown path shows the not-found page', async ({ page }) => {
   await page.goto('khong-ton-tai');

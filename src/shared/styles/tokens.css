@@ -12,6 +12,10 @@
 
   --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
   --font-heading: 'Quicksand', ui-rounded, system-ui, sans-serif;
+
+  --border-width: 1px;
+  --space-card: 1.25rem;
+  --space-page-x: 1rem;
 }
 
 /* Semantic tokens. Owner is calm and tidy; Guest is warmer and more decorative. */
@@ -24,6 +28,9 @@
   --accent-soft: var(--color-baby-pink);
   --line: var(--color-blush-pink);
   --radius: 0.875rem;
+  --space-page-y: 1.5rem;
+  --space-stack: 1rem;
+  --font-size-title: 1.5rem;
   --shadow: 0 1px 3px rgb(67 44 38 / 0.08);
 }
 
@@ -36,5 +43,8 @@
   --accent-soft: var(--color-baby-pink);
   --line: var(--color-dusty-rose);
   --radius: 1.5rem;
+  --space-page-y: 2.5rem;
+  --space-stack: 2rem;
+  --font-size-title: 1.875rem;
   --shadow: 0 12px 30px rgb(153 73 95 / 0.16);
 }

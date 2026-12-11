@@ -6,10 +6,19 @@ export function Loading() {
   );
 }
 
-export function LoadError() {
+export function LoadError({ onRetry }: { onRetry?: () => void }) {
   return (
-    <p role="alert" className="p-6 text-center text-muted">
-      Không tải được dữ liệu.
-    </p>
+    <div role="alert" className="p-6 text-center text-muted">
+      <p>Không tải được dữ liệu.</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 rounded-full bg-accent px-5 py-2 font-bold text-white"
+        >
+          Thử lại
+        </button>
+      )}
+    </div>
   );
 }

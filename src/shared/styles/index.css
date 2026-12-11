@@ -14,6 +14,12 @@
   --shadow-token: var(--shadow);
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
+  --spacing-card: var(--space-card);
+  --spacing-page-x: var(--space-page-x);
+  --spacing-page-y: var(--space-page-y);
+  --spacing-stack: var(--space-stack);
+  --text-title: var(--font-size-title);
+  --text-title--line-height: 1.3;
 }
 
 body {

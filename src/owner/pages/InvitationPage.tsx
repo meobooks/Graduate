@@ -17,11 +17,11 @@ export function InvitationPage() {
 
   if (isPending) return <Loading />;
   if (isError) return <LoadError />;
-  if (!data) return <h1 className="font-display text-2xl font-bold">Không tìm thấy thiệp mời</h1>;
+  if (!data) return <h1 className="font-display text-title font-bold">Không tìm thấy thiệp mời</h1>;
 
   return (
     <>
-      <h1 className="font-display text-2xl font-bold">{data.title}</h1>
+      <h1 className="font-display text-title font-bold">{data.title}</h1>
       <Tabs.Root defaultValue="overview">
         <Tabs.List aria-label="Quản lý thiệp mời" className="mb-4 flex gap-1">
           {sections.map((section) => (

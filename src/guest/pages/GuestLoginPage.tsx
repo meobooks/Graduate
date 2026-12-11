@@ -7,7 +7,7 @@ export function GuestLoginPage() {
   return (
     <>
       <Card className="taped">
-        <h1 className="font-display text-center text-2xl font-bold text-accent">
+        <h1 className="font-display text-center text-title font-bold text-accent">
           Đăng nhập khách mời
         </h1>
         <p id="login-note" className="mt-2 text-center text-sm text-muted">

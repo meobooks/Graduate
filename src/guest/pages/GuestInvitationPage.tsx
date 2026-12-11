@@ -13,7 +13,7 @@ export function GuestInvitationPage() {
   if (isError) return <LoadError />;
   if (!data) {
     return (
-      <h1 className="font-display text-center text-2xl font-bold">Không tìm thấy thiệp mời</h1>
+      <h1 className="font-display text-center text-title font-bold">Không tìm thấy thiệp mời</h1>
     );
   }
 
@@ -24,7 +24,7 @@ export function GuestInvitationPage() {
           🌸
         </p>
         <p className="text-sm tracking-widest text-muted uppercase">Trân trọng kính mời</p>
-        <h1 className="font-display mt-2 text-3xl font-bold text-accent">{data.title}</h1>
+        <h1 className="font-display mt-2 text-title font-bold text-accent">{data.title}</h1>
       </Card>
 
       {showsCountdown(data.status) && (
@@ -36,6 +36,14 @@ export function GuestInvitationPage() {
       <Card className="taped text-center text-muted">
         Album, lời chúc và xác nhận tham dự sẽ xuất hiện ở đây.
       </Card>
+
+      {data.status === 'published' && (
+        <p className="text-center">
+          <Link to="memories" relative="path" className="font-semibold text-accent underline">
+            Sổ kỷ niệm
+          </Link>
+        </p>
+      )}
 
       <p className="text-center">
         <Link to="login" relative="path" className="font-semibold text-accent underline">
