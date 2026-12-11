@@ -177,6 +177,7 @@ Approved content is visible to permitted Guests in the `published` state only. T
 - No direct download is offered. `CONFIRMED`
 - File validation: MIME type and byte size against limits (`OPEN QUESTION`), plus content inspection `DRAFT`.
 - Pending and rejected files are never placed in a public or Guest-readable path. `CONFIRMED`
+- Storage paths for original and display-derivative media: `OPEN QUESTION`. The draft `shared_memory_media` table (section 4) has one `storage_path` column and no separate original or display-derivative path. Phase 4 Album uses `original_storage_path` and `display_storage_path` for `graduate_media`. Whether Shared Memories uses the same two-path layout, and the exact path format, is not decided. The Invitation ID scope above is `CONFIRMED`. Until the Owner decides, the layout must not be implemented.
 
 ## 10. Retry and recovery
 

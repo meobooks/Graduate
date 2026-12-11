@@ -102,7 +102,7 @@ These are design proposals. Each stays `PROPOSED` until the Owner confirms it an
 | ADR-P06 | Store Guest session tokens as SHA-256 or HMAC-SHA256 hashes | `PROPOSED` |
 | ADR-P07 | Phase 1 Owner read-only RLS model: `owners_select_own` and `invitations_select_own`, both `SELECT` to `authenticated`; no client write policy. See [PHASE_0_1.md](../implementation/PHASE_0_1.md#171-owner-read-policies-proposed) | `PROPOSED` pending review |
 | ADR-P08 | Phase 1 privilege model: revoke from `PUBLIC`, `anon` and `authenticated`; grant `SELECT` only to `authenticated`. See [PHASE_0_1.md](../implementation/PHASE_0_1.md#172-privileges-draft) | `PROPOSED` pending review |
-| ADR-P09 | Enforce Draft-to-Closed in Phase 1 with a `BEFORE UPDATE` guard, rather than only in the Phase 2 transition function. The rule itself is `CONFIRMED` (PRODUCT_SPEC 4.3); the placement is `PROPOSED` | `PROPOSED` |
+| ADR-P09 | Enforce Draft-to-Closed in Phase 1 with a `BEFORE UPDATE` guard, rather than only in the Phase 2 transition function. The rule itself is `CONFIRMED` (PRODUCT_SPEC section 4, "Additional rules"); the placement is `PROPOSED` | `PROPOSED` |
 | ADR-P10 | `owners.auth_user_id` references `auth.users(id)` with `ON DELETE RESTRICT` | `PROPOSED` |
 
 ## Open questions

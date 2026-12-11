@@ -95,7 +95,7 @@ Details: [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARC
 | [CONTEXT.md](CONTEXT.md) | Rules for AI agents and developers | CONFIRMED rules |
 | [docs/product/PRODUCT_SPEC.md](docs/product/PRODUCT_SPEC.md) | Product requirements, lifecycle, feature rules | CONFIRMED requirements, open items marked |
 | [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md) | Logical components and flows | DRAFT |
-| [docs/architecture/DATABASE_ARCHITECTURE_V1.2.md](docs/architecture/DATABASE_ARCHITECTURE_V1.2.md) | 16-table data model | DRAFT |
+| [docs/architecture/DATABASE_ARCHITECTURE_V1.2.md](docs/architecture/DATABASE_ARCHITECTURE_V1.2.md) | 18-table data model | DRAFT |
 | [docs/architecture/SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md) | Auth, RLS, storage, threat model | DRAFT |
 | [docs/migrations/MIGRATION_PLAN_V1.0.md](docs/migrations/MIGRATION_PLAN_V1.0.md) | Eight-phase migration plan | PROPOSED |
 | [docs/implementation/PHASE_0_1.md](docs/implementation/PHASE_0_1.md) | Preflight audit; core foundation | PROPOSED |
@@ -116,8 +116,8 @@ Details: [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARC
 | 2 | Invitation and Version History | `invitation_assets`, `invitation_versions`, `invitation_version_assets`, composite FK for `published_version_id` |
 | 3 | Guest Identity and Sessions | `guests`, `guest_sessions` |
 | 4 | Graduate Album | `graduate_albums`, `graduate_media`, `guest_album_progress` |
-| 5 | Guest Interactions | `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications` |
-| 6 | Shared Memories | `shared_memory_submissions`, `shared_memory_media` |
+| 5 | Guest Interactions | `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications`, `rsvp_settings` |
+| 6 | Shared Memories | `shared_memory_submissions`, `shared_memory_media`, `shared_memory_settings` |
 | 7 | Security, Storage and Final Verification | RLS, Storage policies, Edge Function authorization, cross-Invitation and privacy tests |
 
 Details: [MIGRATION_PLAN_V1.0.md](docs/migrations/MIGRATION_PLAN_V1.0.md). No migration may run until it has been reviewed.

@@ -1,6 +1,6 @@
 # Phases 0 and 1: Preflight Audit and Core Foundation
 
-**Status:** `PROPOSED`. `NOT IMPLEMENTED`. No audit has been run and no migration has been written. The SQL in this document is `DRAFT` and must be reviewed before any migration is created from it.
+**Status:** `PROPOSED`. `NOT IMPLEMENTED`. This document is the documented baseline: the Phase 0 audit checklist is a `PROPOSED` design. No audit has been run against any database, no audit report is committed to this repository, and no migration has been written. The SQL in this document is `DRAFT` and must be reviewed before any migration is created from it.
 
 Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md) · [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md) · [PRODUCT_SPEC.md](../product/PRODUCT_SPEC.md)
 

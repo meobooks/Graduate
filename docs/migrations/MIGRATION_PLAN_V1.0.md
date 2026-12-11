@@ -13,13 +13,13 @@ Related: [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V
 | 2 | Invitation and Version History | `invitation_assets`, `invitation_versions`, `invitation_version_assets`; composite FK for `published_version_id` | Phase 1 | [PHASE_2.md](../implementation/PHASE_2.md) |
 | 3 | Guest Identity and Sessions | `guests`, `guest_sessions` | Phase 1 | [PHASE_3.md](../implementation/PHASE_3.md) |
 | 4 | Graduate Album | `graduate_albums`, `graduate_media`, `guest_album_progress` | Phases 2, 3 | [PHASE_4.md](../implementation/PHASE_4.md) |
-| 5 | Guest Interactions | `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications` | Phase 3 | [PHASE_5.md](../implementation/PHASE_5.md) |
-| 6 | Shared Memories | `shared_memory_submissions`, `shared_memory_media` | Phases 2, 3 | [PHASE_6.md](../implementation/PHASE_6.md) |
+| 5 | Guest Interactions | `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications`, `rsvp_settings` | Phase 3 | [PHASE_5.md](../implementation/PHASE_5.md) |
+| 6 | Shared Memories | `shared_memory_submissions`, `shared_memory_media`, `shared_memory_settings` | Phases 2, 3 | [PHASE_6.md](../implementation/PHASE_6.md) |
 | 7 | Security, Storage and Final Verification | RLS, Storage policies, Edge Function authorization, cross-Invitation and privacy tests, recovery tests | Phases 1–6 | [PHASE_7.md](../implementation/PHASE_7.md) |
 
 Phase 2 and Phase 3 both depend on Phase 1 and can be built in either order after it. The table above lists Phase 2 first because the published-version key is needed by the Album and Shared Memories work.
 
-The 16 tables in the database document are all covered: Phase 1 (2), Phase 2 (3), Phase 3 (2), Phase 4 (3), Phase 5 (4), Phase 6 (2). That totals 16.
+The 18 tables in the database document are all covered: Phase 1 (2), Phase 2 (3), Phase 3 (2), Phase 4 (3), Phase 5 (5, including the `rsvp_settings` switch), Phase 6 (3, including the `shared_memory_settings` switch). That totals 18.
 
 ## Required fields for every phase
 

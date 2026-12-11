@@ -147,7 +147,7 @@ Notifications are written by the same transaction that creates the event they de
 
 ## 5. Data flow boundaries
 
-- Owner traffic: Supabase Auth JWT, RLS-protected reads and writes, Edge Functions for privileged operations.
+- Owner traffic: Supabase Auth JWT. Owner reads are `SELECT` only under RLS, as proposed for Phase 1 (ADR-P07, ADR-P08). Owner changes run through Edge Functions for privileged operations. Whether any Owner change may also go directly from the client to the database under RLS is `OPEN QUESTION` (ADR-OQ-18). Phase 1 proposes no client write path, so this document does not assume one.
 - Guest traffic: Edge Functions only. Guests have no direct database role.
 - Storage: originals are private. Guests receive only display derivatives through signed URLs.
 

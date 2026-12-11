@@ -338,7 +338,7 @@ Submissions need the Invitation to be `published` and this switch to be true (PH
 | `id` | `uuid` PK | |
 | `invitation_id` / `submission_id` | `uuid` NOT NULL | |
 | `media_type` | `text` NOT NULL | `image` or `video` |
-| `storage_path` | `text` NOT NULL | Private bucket `shared-memories` |
+| `storage_path` | `text` NOT NULL | Private bucket `shared-memories`. One path only: no separate original or display-derivative path is defined yet (`OPEN QUESTION`, PHASE_6 section 9) |
 | `mime_type` / `byte_size` | | Validation limits `OPEN QUESTION` |
 | `sort_order` | `integer` NOT NULL | |
 | `deletion_status` / `deleted_at` | | See section 5 |
