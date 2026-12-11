@@ -104,13 +104,14 @@ The policy text, privilege statements and tests are in [PHASE_0_1.md](../impleme
 | `version_number` | `integer` NOT NULL | `UNIQUE (invitation_id, version_number)` |
 | `content` | `jsonb` NOT NULL | Snapshot of Invitation content, including A Little Message reference |
 | `restored_from_version_id` | `uuid` NULL | Set when this version was created by restore |
-| `created_by_owner_id` | `uuid` NOT NULL FK `owners(id)` | |
+| `created_by_owner_id` | `uuid` NOT NULL | Composite FK `(invitation_id, created_by_owner_id)` to `invitations (id, owner_id)`, `ON DELETE RESTRICT`. Proves the creator owns the Invitation `DRAFT` |
 | `created_at` | `timestamptz` NOT NULL | |
 
 Constraints `DRAFT`:
 
 - `UNIQUE (invitation_id, id)`.
 - `FOREIGN KEY (invitation_id, restored_from_version_id) REFERENCES invitation_versions (invitation_id, id)`.
+- `FOREIGN KEY (invitation_id, created_by_owner_id) REFERENCES invitations (id, owner_id) ON DELETE RESTRICT`. This requires `invitations` to have `UNIQUE (id, owner_id)`. Preflight checks are in [PHASE_2.md](../implementation/PHASE_2.md#41-preflight-checks-draft). `DRAFT`
 - Immutability: a trigger rejects `UPDATE` and `DELETE` on this table.
 
 ### 3.4 `invitation_assets` (Phase 2)
@@ -157,16 +158,20 @@ An asset referenced by any version cannot be removed. This implements the confir
 Constraints `DRAFT`:
 
 - `UNIQUE (invitation_id, id)`, for composite foreign keys.
-- Name uniqueness within an Invitation. Two variants are sketched, and the choice depends on the `OPEN QUESTION` about name reuse:
+- Name uniqueness within an Invitation depends on the `OPEN QUESTION` about deleted-name reuse (ADR-OQ-01). No variant is chosen. After the Owner decides, exactly one of the following is applied:
 
 ```sql
--- DRAFT / PROPOSED: name uniqueness that ignores deleted Guests
-CREATE UNIQUE INDEX uq_guests_active_name
-    ON public.guests (invitation_id, normalized_name)
-    WHERE status <> 'deleted';
+-- Variant A: deleted names are never reused (not chosen)
+-- CREATE UNIQUE INDEX uq_guests_name
+--   ON public.guests (invitation_id, normalized_name);
+
+-- Variant B: deleted names may be reused (not chosen)
+-- CREATE UNIQUE INDEX uq_guests_active_name
+--   ON public.guests (invitation_id, normalized_name)
+--   WHERE status <> 'deleted';
 ```
 
-If the Owner decides that deleted names cannot be reused, the index must drop the `WHERE` clause. Do not choose until the decision is recorded.
+Normalization rules (ADR-OQ-06) also remain open, so `normalized_name` has no defined value yet. See [PHASE_3.md](../implementation/PHASE_3.md).
 
 ### 3.7 `guest_sessions` (Phase 3)
 

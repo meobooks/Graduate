@@ -20,6 +20,7 @@ Out of scope: Album, Guests, RSVP, Guestbook, Shared Memories.
 ## 2. Preconditions
 
 - Phase 1 complete and tests passed.
+- `invitations` has `UNIQUE (id, owner_id)` (`invitations_owner_unique`, [PHASE_0_1.md](PHASE_0_1.md#15-sql-design)). The creator composite FK depends on it, so preflight check 1 in section 4.1 must pass first.
 - Owner has confirmed AD-02 (immutable snapshots) and AD-04 (`invitation_only` restore). Both are `CONFIRMED`.
 - The meaning of `invitation_only` beyond the confirmed rule is `OPEN QUESTION` (ADR-OQ-14). Restore must be implemented to the confirmed rule only.
 - The Phase 1 guard `private.guard_invitation_status()` exists, and P1-16, P1-27 and P1-28 pass. Phase 2 extends the guard and must not remove or weaken it.
@@ -55,10 +56,13 @@ CREATE TABLE public.invitation_versions (
   version_number            integer NOT NULL,
   content                   jsonb NOT NULL,
   restored_from_version_id  uuid,
-  created_by_owner_id       uuid NOT NULL REFERENCES public.owners (id),
+  created_by_owner_id       uuid NOT NULL,
   created_at                timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT invitation_versions_number_unique UNIQUE (invitation_id, version_number),
   CONSTRAINT invitation_versions_scope_unique UNIQUE (invitation_id, id),
+  CONSTRAINT invitation_versions_creator_owner_fk
+    FOREIGN KEY (invitation_id, created_by_owner_id)
+    REFERENCES public.invitations (id, owner_id) ON DELETE RESTRICT,
   CONSTRAINT invitation_versions_restore_fk
     FOREIGN KEY (invitation_id, restored_from_version_id)
     REFERENCES public.invitation_versions (invitation_id, id)
@@ -96,12 +100,43 @@ Notes on the outline:
 
 - `published_version_id` points to a version of the same Invitation via `(id, published_version_id)`. Its composite target works because `invitation_versions.invitation_id` equals the Invitation's `id`.
 - Restore inserts a new row with `restored_from_version_id`. It never updates an existing row.
+- `created_by_owner_id` is a composite FK to `invitations (id, owner_id)`. This proves that the creator owns the Invitation the Version belongs to. The earlier simple FK to `owners` is removed, because the owner is reached through `invitations.owner_id`. `DRAFT`
+
+### 4.1 Preflight checks `DRAFT`
+
+Run both checks before `invitation_versions_creator_owner_fk` is added, in every environment that already contains rows. On a newly created table the result is trivially zero, but the checks still run.
+
+Check 1: the unique key the FK depends on exists.
+
+```sql
+SELECT pg_get_constraintdef(oid) AS definition
+FROM pg_constraint
+WHERE conrelid = 'public.invitations'::regclass
+  AND contype = 'u'
+  AND pg_get_constraintdef(oid) = 'UNIQUE (id, owner_id)';
+```
+
+Expected: one row. Zero rows means the FK must not be added.
+
+Check 2: no Version was created by someone other than the Invitation's owner.
+
+```sql
+SELECT v.id AS version_id,
+       v.invitation_id,
+       v.created_by_owner_id,
+       i.owner_id AS invitation_owner_id
+FROM public.invitation_versions AS v
+JOIN public.invitations AS i ON i.id = v.invitation_id
+WHERE v.created_by_owner_id IS DISTINCT FROM i.owner_id;
+```
+
+Expected: zero rows. If any row is returned, **stop**. Do not add the constraint, do not update or delete rows, and do not guess which Owner is correct. Resolution is manual and must be recorded as an open item in [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md).
 
 ## 5. Constraints and indexes
 
 - `UNIQUE (invitation_id, version_number)`.
 - `UNIQUE (invitation_id, id)` on versions and assets.
-- Composite FKs described above.
+- Composite FKs described above, including `invitation_versions_creator_owner_fk` on `(invitation_id, created_by_owner_id)`, with `ON DELETE RESTRICT`.
 - `ON DELETE RESTRICT` for version-referenced assets.
 - Index on `invitation_versions (invitation_id, version_number DESC)` for history listing `DRAFT`.
 
@@ -123,6 +158,10 @@ Confirmed rules to implement:
 - `closed_from_status` is set only when closing from `published` or `keepsake`. `CONFIRMED`
 - Reopen returns to the stored `closed_from_status`. `CONFIRMED`
 - Invitations are not auto-expired or auto-deleted. `CONFIRMED`
+- Restore creates a new Version. An old Version is never rewritten. `CONFIRMED`
+- Restore changes only Invitation content. It does not change Album, media order, Album progress, RSVP, Guestbook, Shared Memories, Guest sessions or Notifications. `CONFIRMED`
+- A Little Message is Invitation content. It is part of each Version snapshot and is restored with it. `CONFIRMED`
+- Assets referenced by an older Version remain available. `CONFIRMED`
 
 Transition function sketch `DRAFT`:
 
@@ -162,6 +201,12 @@ Responsibility split:
 | P2-16 | Closing does not delete any data | Row counts unchanged after close |
 | P2-17 | Keepsake invitation can still be published back | Succeeds per transition table |
 | P2-18 | Attempt an unlisted transition through the function, for example `draft` to `keepsake` | Rejected by the Phase 2 transition function |
+| P2-19 | Owner A inserts a Version for Owner B's Invitation: `invitation_id` of B, `created_by_owner_id` of A | Rejected by `invitation_versions_creator_owner_fk` |
+| P2-20 | Owner A inserts a Version for their own Invitation (positive control) | Accepted |
+| P2-21 | Owner A calls a publish Edge Function that targets Owner B's Invitation, using `service_role` | Refused before any insert, by the ownership check in [PHASE_0_1.md](PHASE_0_1.md#19-edge-function-boundary). **Blocked:** no Edge Function exists. `NOT IMPLEMENTED` |
+| P2-22 | Preflight check 1 (section 4.1) | One row showing `UNIQUE (id, owner_id)`. Zero rows: stop |
+| P2-23 | Preflight check 2 (section 4.1) on an environment with existing Versions | Zero rows. Any row: stop and record manual resolution |
+| P2-24 | Restore a Version whose content references A Little Message | New Version carries the same A Little Message content; the asset it references remains; Album, media order and progress unchanged |
 
 ## 9. Acceptance criteria
 
@@ -183,5 +228,6 @@ Responsibility split:
 | Circular create order between `invitations` and `invitation_versions` | Composite FK added last in this phase |
 | Meaning of `invitation_only` unclear | Implement the confirmed rule only; raise ADR-OQ-14 |
 | Asset IDs inside JSON drift from the asset table | Edge Function validation on publish |
+| A Version is created by an Owner who does not own the Invitation | Composite FK `invitation_versions_creator_owner_fk`; preflight check 2; P2-19 |
 
 Dependencies: Phase 1; Phase 3 is not required for this phase.
