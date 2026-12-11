@@ -182,7 +182,8 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 | P5-18 | Status value `rejected` inserted | Rejected by CHECK. Schema-level |
 | P5-19 | Notification list requested by another Owner | Empty or refused. **Blocked:** Edge Function and RLS test |
 | P5-20 | RSVP write during keepsake | Rejected. **Blocked:** Edge Function |
-| P5-21 | Guest Guestbook write while the Invitation is `closed` or `keepsake` | Rejected. **Blocked:** Edge Function |
+| P5-21 | Guest Guestbook write (submit, edit or delete) while the Invitation is `keepsake` | Rejected. Rule is `CONFIRMED` (PRODUCT_SPEC section 4: Guestbook disabled in keepsake). **Blocked:** Edge Function |
+| P5-31 | Guest Guestbook write while the Invitation is `closed` | Rejected. **`DRAFT`:** the rule is not stated directly in PRODUCT_SPEC section 4. Not reported as a confirmed requirement or a passing test until the closed behaviour is explicitly decided. **Blocked:** Edge Function |
 | P5-22 | Owner A moderates a message in Owner B's Invitation | Refused by ownership check. **Blocked:** Edge Function |
 | P5-23 | Guest A edits or deletes Guest B's message | Refused. **Blocked:** Edge Function |
 | P5-24 | History row referencing another Invitation's RSVP response | Rejected by composite FK `rsvp_history_response_fk`. Schema-level |
@@ -202,6 +203,8 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 - Retry of an earlier request after a later change (P5-30) is blocked until request-level idempotency is decided and implemented. This document does not claim end-to-end retry protection.
 - The partial unique index behaves as specified (P5-11, P5-12, P5-13).
 - No `rejected` status exists (P5-18).
+- Guestbook writes are refused in keepsake (P5-21). This is a `CONFIRMED` requirement, and P5-21 passes only when its Edge Function is built and tested.
+- Guestbook writes while closed (P5-31) are `DRAFT`. This document does not report P5-31 as a confirmed requirement or a passing test until the closed behaviour is explicitly decided.
 
 ## 11. Rollback and recovery
 
@@ -227,5 +230,6 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 | Old request retried after a later change reverts the response | Request-level idempotency `OPEN QUESTION`; P5-30 blocked |
 | RSVP open default unknown | `OPEN QUESTION` (section 2); `rsvp_settings` |
 | Guestbook writes allowed in keepsake by mistake | Rule in section 5 (`CONFIRMED`); P5-21 |
+| Guestbook writes allowed in closed by mistake | Rule in section 5 is `DRAFT`; P5-31 is not a confirmed requirement |
 
 Dependencies: Phase 3; decisions ADR-OQ-07, ADR-OQ-08, ADR-OQ-10, and the `rsvp_open` default. The `rsvp_settings` table is a new Phase 5 table, so the database document must list it.
