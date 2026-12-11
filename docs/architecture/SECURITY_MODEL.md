@@ -2,7 +2,7 @@
 
 **Status:** `DRAFT`. Items marked `CONFIRMED` are requirements from the product brief. Mechanisms are design proposals and are `NOT IMPLEMENTED` until verified in Phase 7.
 
-Related: [DATABASE_ARCHITECTURE_V1.2.md](DATABASE_ARCHITECTURE_V1.2.md) · [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [PHASE_7.md](../implementation/PHASE_7.md)
+Related: [DATABASE_ARCHITECTURE_V1.2.md](DATABASE_ARCHITECTURE_V1.2.md) · [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [PHASE_0_1.md](../implementation/PHASE_0_1.md) · [PHASE_7.md](../implementation/PHASE_7.md)
 
 ## 1. Principles
 
@@ -16,16 +16,17 @@ Related: [DATABASE_ARCHITECTURE_V1.2.md](DATABASE_ARCHITECTURE_V1.2.md) · [SYST
 
 | Actor | Identity source | Database access | Storage access |
 |---|---|---|---|
-| Owner | Supabase Auth | Through RLS, own data only `CONFIRMED` | Storage RLS, own Invitations `DRAFT` |
+| Owner | Supabase Auth | Through RLS, own data only, read-only in Phase 1 `CONFIRMED` / `DRAFT` | Storage RLS, own Invitations `DRAFT` |
 | Guest | Custom session token issued by an Edge Function `CONFIRMED` (AD-01) | None directly; Edge Functions only `CONFIRMED` | Signed, short-lived URLs for permitted derivatives `DRAFT` |
-| Edge Function | Service role credentials held server-side | Full, so every call must check permissions explicitly `CONFIRMED` | Full, same constraint |
-| Anonymous visitor | None | None | None `DRAFT` |
+| Edge Function | Service role credentials held server-side | Full, because it bypasses RLS, so every call must check permissions explicitly `CONFIRMED` | Full, same constraint |
+| Anonymous visitor (anon key) | None | None: `anon` holds no table privilege `DRAFT` | None `DRAFT` |
 
 ## 3. Owner authentication `CONFIRMED`
 
 - Owners use Supabase Auth.
 - An Owner can access only Invitations they own.
 - Owner identity is checked on every privileged request, not only at login.
+- Each `owners` row links to exactly one Supabase Auth user through `owners.auth_user_id REFERENCES auth.users (id) ON DELETE RESTRICT`. `PROPOSED` (design only; not deployed). Deleting an auth user that still has an Owner profile is blocked. Account deletion behaviour is `OPEN QUESTION`.
 
 ## 4. Guest authentication `CONFIRMED` (AD-01)
 
@@ -60,24 +61,59 @@ Related: [DATABASE_ARCHITECTURE_V1.2.md](DATABASE_ARCHITECTURE_V1.2.md) · [SYST
 - Repeated failures move the account to `locked` after a threshold. The threshold is `OPEN QUESTION`.
 - Error responses for login are generic, for example "invalid name or password". `CONFIRMED`
 
-## 6. Row Level Security
+## 6. Row Level Security, privileges and exposure
 
-- RLS is enabled on every exposed table in the `public` schema, at creation time. `CONFIRMED` (Phase 1 rule), `DRAFT`
-- Owners can access only rows belonging to their own Invitations. `CONFIRMED`
+### 6.1 Four separate authorization configurations
+
+RLS policies, SQL table privileges, Data API exposure and `service_role` are separate. Each must be checked on its own. A policy does not grant access by itself, and a `GRANT` does not limit which rows are visible.
+
+| Configuration | Controls | Set by | Checked in |
+|---|---|---|---|
+| RLS policies | Which rows a role may see or change | `CREATE POLICY` | [PHASE_0_1.md](../implementation/PHASE_0_1.md) P1-13 to P1-22 |
+| Table privileges | Which operations a role may attempt | `GRANT` / `REVOKE` | PHASE_0_1.md P0-07, P1-14, P1-18 to P1-20 |
+| Data API exposure | Which schemas and tables the HTTP API serves | Project API settings | PHASE_0_1.md P0-08, P1-33 |
+| `service_role` | Bypasses RLS | Key held server-side | PHASE_0_1.md P1-31, P1-32 |
+
+### 6.2 Phase 1 Owner read model `PROPOSED`
+
+- RLS is enabled on every exposed table in the `public` schema at creation time. `CONFIRMED` (Phase 1 rule), `DRAFT`
+- An Owner can `SELECT` their own `owners` row where `auth_user_id = (SELECT auth.uid())`.
+- An Owner can `SELECT` only Invitations whose `owner_id` is their own profile ID.
+- `anon` holds no privilege on `owners` or `invitations`.
+- `authenticated` holds `SELECT` only. No client `INSERT`, `UPDATE` or `DELETE` in Phase 1. Writes go through Edge Functions.
+- No broad `FOR ALL` policy.
+- Policies are not created on a table until they have been reviewed. `CONFIRMED` (Phase 1 rule). The policy text is in [PHASE_0_1.md](../implementation/PHASE_0_1.md#171-owner-read-policies-proposed).
+
+### 6.3 Guests
+
 - Guests have no database role and therefore no RLS policy. `CONFIRMED`
-- RLS is row-level. It cannot protect individual columns. Sensitive columns such as `status` and `published_version_id` are protected through column privileges, RPC functions, or Edge Function logic. `CONFIRMED` requirement, mechanism `DRAFT`
-- `service_role` bypasses RLS. Edge Functions must check permissions in code. `CONFIRMED`
-- Policies are not created on a table until they have been reviewed. `CONFIRMED` (Phase 1 rule)
+- Guest requests carry only the anon key to reach Edge Functions. Because `anon` has no table privilege, a Guest cannot read tables directly.
 
-Review checklist for policies `DRAFT`:
+### 6.4 Rules for future policies `DRAFT`
 
-- `UPDATE` policies also need a `SELECT` policy, or the update will fail.
+- Any `UPDATE` policy also needs a `SELECT` policy that covers the same rows, or the update will fail.
 - Both `USING` and `WITH CHECK` are reviewed, so that a row cannot be moved into another owner's scope.
+- Any future client write also needs the matching `GRANT`. A policy without the grant does nothing, and a grant without a policy is a review finding.
 - Views exposed to clients use `security_invoker = true` where appropriate.
 
-## 7. SECURITY DEFINER
+### 6.5 Sensitive columns `CONFIRMED` requirement, mechanism `DRAFT`
 
-- Use only when required. `CONFIRMED`
+- RLS is row-level. It cannot protect individual columns.
+- Sensitive columns such as `status`, `published_version_id`, `draft_revision` and `reviewed_by_owner_id` are protected through column privileges, RPC functions, or Edge Function logic.
+
+## 7. Internal schema and SECURITY DEFINER
+
+### 7.1 Internal schema name `DRAFT`
+
+- The internal schema for trigger and check functions is `private`. It is used consistently across the documentation.
+- `app_private` is not used. Do not introduce it in one document without renaming it everywhere.
+- The `private` schema is not exposed through the Data API, and `anon` and `authenticated` hold no privilege on it.
+
+### 7.2 SECURITY DEFINER `CONFIRMED` rules
+
+- Not used in Phase 1. Phase 1 trigger functions are `SECURITY INVOKER`.
+- Use only when a concrete requirement is documented. `CONFIRMED`
+- Each use requires a separate security review before it is added. `DRAFT`
 - Pin the `search_path`. `CONFIRMED`
 - Restrict `EXECUTE` privileges. `CONFIRMED`
 - Each use is listed in the Phase 7 audit.
@@ -108,18 +144,36 @@ Signed URL lifetime `PROPOSED`: short (minutes). Exact value `OPEN QUESTION`.
 
 File type and size checks are part of the upload design. Limits are `OPEN QUESTION`; nothing in this document sets them.
 
-## 9. Service role key handling `CONFIRMED`
+## 9. Edge Functions and `service_role` `CONFIRMED`
 
-- The service role key is never exposed to clients.
-- It is never committed to the repository.
-- Edge Function code that uses it must carry an explicit permission check.
+Supabase `service_role` bypasses RLS. Any Edge Function that uses it is trusted with every row, so it must do its own authorization. RLS does not protect a request that reaches the database through `service_role`.
+
+Every such Edge Function must:
+
+1. Authenticate the caller before any data access. Owners present a verified Supabase Auth token. Guests present their custom session token.
+2. Resolve the caller to exactly one `owners` row, or one `guests` row.
+3. Verify ownership of the target. For Owners, `invitations.owner_id` must equal the resolved Owner's ID. For Guests, the Guest's `invitation_id` must equal the requested Invitation.
+4. Verify that the Invitation's lifecycle state permits the requested operation. The permitted-operation matrix beyond Phase 1 is `OPEN QUESTION`.
+5. Only then read or write, using the narrowest query possible.
+
+Additional rules:
+
+- The service role key is never exposed to clients. `CONFIRMED`
+- It is never committed to the repository. `CONFIRMED`
+- An Edge Function that skips any step above is a security defect, even if RLS would have refused the same request from a client.
 
 ## 10. Threat model
 
 | Threat | Mitigation | Verified in |
 |---|---|---|
 | Guest reads another Invitation's data | Session check of Guest, Invitation and status on every request; composite foreign keys | Phase 3, Phase 7 |
-| Owner reads another Owner's Invitation | RLS on owner-scoped tables; explicit check in Edge Functions | Phase 1, Phase 7 |
+| Owner reads another Owner's Invitation | RLS on owner-scoped tables; explicit check in Edge Functions | Phase 1 (P1-15, P1-17), Phase 7 |
+| Edge Function ownership bypass through `service_role` | Explicit ownership and lifecycle checks, section 9 | Phase 1 (P1-31, P1-32), Phase 7 |
+| Anonymous client reads Owner data | `anon` holds no table privilege; RLS denies by default | Phase 1 (P1-14) |
+| Authenticated client writes Owner data directly | No write grant and no write policy in Phase 1 | Phase 1 (P1-18 to P1-20) |
+| Default privileges expose new tables | Privilege review at baseline; explicit `REVOKE` | Phase 0 (P0-07), Phase 1 |
+| Data API exposes internal schema | Exposed-schema list restricted to `public`; `private` and `auth` excluded | Phase 0 (P0-08), Phase 1 (P1-33) |
+| Draft closed directly, skipping the lifecycle | CHECK on `closed_from_status` and guard trigger on status change | Phase 1 (P1-16) |
 | Guest reads Pending or Rejected Shared Memories | Guest queries exclude them; no public storage | Phase 6, Phase 7 |
 | Guest downloads an original Album file | Originals private; signed URLs for derivatives only | Phase 4, Phase 7 |
 | Guest changes `status` or `published_version_id` | Column-level protection or RPC; Edge Function checks | Phase 2, Phase 7 |
@@ -136,6 +190,8 @@ File type and size checks are part of the upload design. Limits are `OPEN QUESTI
 The full audit is in [PHASE_7.md](../implementation/PHASE_7.md). Items:
 
 - RLS enabled on all exposed tables.
+- Privileges on every exposed table reviewed for `anon` and `authenticated`.
+- Data API exposed-schema list checked.
 - Policy review for USING and WITH CHECK.
 - SECURITY DEFINER functions reviewed.
 - Storage policies reviewed.
@@ -152,3 +208,5 @@ All items are `NOT IMPLEMENTED` until executed and recorded.
 - Lockout threshold: `OPEN QUESTION`.
 - Signed URL lifetime: `OPEN QUESTION`.
 - Upload validation limits: `OPEN QUESTION`.
+- Account deletion behaviour for Owners, given `ON DELETE RESTRICT`: `OPEN QUESTION`.
+- Permitted-operation matrix per lifecycle state for Edge Function writes: `OPEN QUESTION`.
