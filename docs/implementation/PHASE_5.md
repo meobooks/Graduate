@@ -9,7 +9,7 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [PROD
 - RSVP: `rsvp_responses`, `rsvp_history`.
 - Guestbook: `guestbook_messages`.
 - Notifications: `notifications`, Owner Dashboard only (AD-03).
-- RSVP open, close, reopen by Owner.
+- RSVP open, close, reopen by Owner. The switch is stored in `rsvp_settings` (section 4). It is placed in Phase 5, not Phase 1, as the phase brief requires.
 - Guestbook moderation: approve, pin, hide, delete, restore Hidden.
 - Atomic writes: RSVP update, history append and notification in one transaction.
 
@@ -18,19 +18,26 @@ Out of scope: Shared Memories (Phase 6), realtime delivery (not in this version)
 ## 2. Preconditions
 
 - Phase 3 complete (Guests and request guard).
-- Notification event types decided (ADR-OQ-10).
+- Notification event types decided (ADR-OQ-10). Until then no RSVP notification can be built, and P5-07 and P5-08 stay blocked.
+- Default value of `rsvp_settings.rsvp_open` and when its row is created: `OPEN QUESTION`.
 - Guestbook Owner-delete state and restore target decided (ADR-OQ-07). These are blocking for the Guestbook portion.
 - Pinning rules decided (ADR-OQ-08), or pinning is built only as a flag without limits and this is recorded as a gap.
 
 ## 3. Files and tables affected
 
-- New: `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications`.
+- New: `rsvp_settings`, `rsvp_responses`, `rsvp_history`, `guestbook_messages`, `notifications`.
 - Edge Functions: RSVP submit, RSVP open/close, Guestbook submit/edit/delete (Guest); moderation actions (Owner); notifications list and mark read (Owner).
 
 ## 4. SQL design (DRAFT)
 
 ```sql
 -- DRAFT: Phase 5 outline
+CREATE TABLE public.rsvp_settings (
+  invitation_id  uuid PRIMARY KEY REFERENCES public.invitations (id),
+  rsvp_open      boolean NOT NULL,  -- default and row creation: OPEN QUESTION, not chosen
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE public.rsvp_responses (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   invitation_id  uuid NOT NULL,
@@ -92,7 +99,10 @@ CREATE TABLE public.notifications (
 Notes:
 
 - The RSVP `response` column stores the current answer. History is appended by the same transaction that updates it.
-- `rsvp_history` is append-only: triggers reject `UPDATE` and `DELETE`.
+- `rsvp_history` is append-only: triggers reject `UPDATE` and `DELETE`. The trigger is `DRAFT` and is not yet written.
+- RSVP writes need `rsvp_settings.rsvp_open = true` and an Invitation in `published`. The switch is separate from the lifecycle check. `CONFIRMED` (PRODUCT_SPEC 4 and 7).
+- Whether the first response writes a history row (with `previous_response` NULL) is `OPEN QUESTION`. PRODUCT_SPEC section 7 says every change is recorded, and a first response is not clearly a change.
+- `char_length` counts characters as PostgreSQL defines them, which is code points. How Vietnamese combining marks count toward the 500-character limit is not specified. `OPEN QUESTION`.
 - `guestbook_messages` allows a `hidden` row to coexist with the partial index. Hidden messages block new ones, as the product rules require.
 - Guest edit and delete are allowed only while `status = 'pending'`. This is enforced in the Edge Function and checked by a test. A database trigger may add defence in depth `DRAFT`.
 - Owner delete is `OPEN QUESTION` for its target state (ADR-OQ-07). The table above allows `deleted`, but whether Owner delete uses it is not decided.
@@ -100,8 +110,13 @@ Notes:
 ## 5. Atomicity and idempotency
 
 - RSVP update, `rsvp_history` insert, and notification insert run in one transaction. `CONFIRMED` requirement (brief), mechanism `DRAFT`.
-- Notification `dedupe_key` is derived from the event identity (for example the RSVP change ID or Guestbook message and action). A retry with the same key does nothing. `DRAFT`
+- Mechanism `DRAFT`: one database function performs the update, the history insert and the notification insert. The Edge Function calls it. Multi-statement transactions are not available through the client API. The function is not chosen as `SECURITY INVOKER` or `SECURITY DEFINER`. `DEFINER` needs a separate review (SECURITY_MODEL section 7.2).
+- Duplicate-safe `DRAFT`: the response update is conditional, `WHERE invitation_id = $1 AND guest_id = $2 AND response IS DISTINCT FROM $3`. A submission equal to the current response updates zero rows, so it writes no history and no notification (P5-25). Two concurrent changes are serialised by the row lock on the response.
+- Notification `dedupe_key` is derived from the history row ID of a real change. A retry of the same change inside the function creates no second notification. A retry of a committed change finds the response already equal and writes nothing, unless another change happened in between. An end-to-end client request ID is `OPEN QUESTION`.
 - RSVP changes are allowed only while RSVP is open and the Invitation is `published`. Keepsake and closed block writes. `CONFIRMED`
+- Guest Guestbook writes (submit, edit, delete) are not allowed in keepsake. `CONFIRMED` (PRODUCT_SPEC 4 disables the Guestbook in keepsake).
+- Guest Guestbook writes while `closed` are blocked. `DRAFT`. PRODUCT_SPEC 4 gives Guests only a closed-invitation notice, which implies no writes, but it does not say so directly.
+- Owner moderation is not limited by the Guest rule. Keepsake gives the Owner full access (PRODUCT_SPEC 4). Whether Owner moderation is allowed while `closed` is `OPEN QUESTION`.
 
 ## 6. Guestbook state rules
 
@@ -114,6 +129,9 @@ Notes:
 | approved | hidden | Owner | Allowed |
 | hidden | approved or pending | Owner | Target `OPEN QUESTION` |
 | approved | deleted | Owner | `OPEN QUESTION` |
+| pending | hidden | Owner | Not in PRODUCT_SPEC 8. Not allowed until decided `OPEN QUESTION` |
+| pending | deleted | Owner | `OPEN QUESTION` (PRODUCT_SPEC 8 diagram) |
+| deleted | any | Owner | Restore applies to Hidden only `CONFIRMED`. Restoring a Deleted message is `OPEN QUESTION` (ADR-OQ-07) |
 | approved | pending or edit | Guest | Not allowed `CONFIRMED` |
 | any | rejected | any | Not allowed; no such state `CONFIRMED` |
 
@@ -125,10 +143,13 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 - No Realtime subscription. `CONFIRMED`
 - Event types and triggers `OPEN QUESTION`. Examples such as "new RSVP" or "new Guestbook message" are `PROPOSED` and must be confirmed.
 - Notifications are not created for Draft-only changes.
+- `owner_id` on a notification is set on the server from `invitations.owner_id`, in the same transaction. The client never supplies it. `DRAFT`
+- The RSVP notification is blocked until ADR-OQ-10 defines its event type. `OPEN QUESTION`
 
 ## 8. RLS and security considerations
 
-- RLS enabled on all four tables.
+- RLS enabled on all five tables, including `rsvp_settings`. `DRAFT`
+- Guests cannot read `rsvp_settings`. The Guest sees the RSVP open state only as the Edge Function returns it. `DRAFT`
 - Guests write only through Edge Functions, and only for their own Guest row and Invitation.
 - Owners read notifications for their own owner ID only.
 - Guestbook messages are returned to Guests only in permitted states. Approved messages are visible to permitted Guests. Pending messages are visible to the author and the Owner `DRAFT`.
@@ -139,34 +160,43 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 
 | ID | Test | Expected |
 |---|---|---|
-| P5-01 | First RSVP from a Guest | One row in `rsvp_responses`; no history row beyond the first change rule `DRAFT` |
-| P5-02 | Change RSVP while open | Response updated; one history row with previous and new values |
-| P5-03 | Change RSVP after close | Rejected |
-| P5-04 | Second RSVP row for same Guest | Rejected by UNIQUE |
-| P5-05 | Update `rsvp_history` | Rejected by trigger |
-| P5-06 | History row with a Guest that does not match the response | Rejected by composite FK |
-| P5-07 | Injected failure after RSVP update, before notification | Whole transaction rolled back |
-| P5-08 | Same notification dedupe key submitted twice | One notification row |
-| P5-09 | Guestbook message of 501 characters | Rejected |
-| P5-10 | Guestbook message of 500 characters | Accepted |
-| P5-11 | Guest posts a second message while first is pending | Rejected by partial unique index |
-| P5-12 | Guest deletes pending message, then posts a new one | Old row kept as `deleted`; new row accepted |
-| P5-13 | Guest posts while own message is hidden | Rejected |
-| P5-14 | Guest edits an approved message | Rejected |
-| P5-15 | Guest deletes an approved message | Rejected |
-| P5-16 | Owner approves a pending message | Status `approved` |
-| P5-17 | Owner hides an approved message | Status `hidden`; still blocks new post |
-| P5-18 | Status value `rejected` inserted | Rejected by CHECK |
-| P5-19 | Notification list requested by another Owner | Empty or refused |
-| P5-20 | RSVP write during keepsake | Rejected |
-| P5-21 | Guestbook write while closed | Rejected |
+| P5-01 | First RSVP from a Guest | One `rsvp_responses` row. Whether a history row is written for the first response is `OPEN QUESTION` |
+| P5-02 | Change RSVP while `rsvp_open` is true and the Invitation is `published` | Response updated; one history row with previous and new values. **Blocked:** transaction function |
+| P5-03 | Change RSVP after `rsvp_open` is set false, or while the Invitation is `closed` | Rejected. **Blocked:** Edge Function |
+| P5-04 | Second RSVP row for same Guest | Rejected by UNIQUE. Schema-level |
+| P5-05 | Update `rsvp_history` | Rejected by trigger. **Blocked:** trigger not yet written (`DRAFT`) |
+| P5-06 | History row whose `guest_id` does not match the response | Rejected by composite FK. Schema-level |
+| P5-07 | Injected failure after RSVP update, before notification | Whole transaction rolled back. **Blocked:** transaction function and ADR-OQ-10 |
+| P5-08 | Same notification dedupe key submitted twice | One notification row. **Blocked:** transaction function and ADR-OQ-10 |
+| P5-09 | Guestbook message of 501 characters | Rejected by CHECK. Schema-level |
+| P5-10 | Guestbook message of 500 characters | Accepted by CHECK. Schema-level |
+| P5-11 | Guest posts a second non-deleted message while the first is pending | Rejected by partial unique index. Schema-level |
+| P5-12 | Guest deletes a pending message, then posts a new one | Old row kept as `deleted`; new row accepted. Index behaviour is schema-level; the delete step **blocked:** Edge Function |
+| P5-13 | Guest posts while own message is hidden | Rejected by partial unique index. Schema-level |
+| P5-14 | Guest edits an approved message | Rejected. **Blocked:** Edge Function |
+| P5-15 | Guest deletes an approved message | Rejected. **Blocked:** Edge Function |
+| P5-16 | Owner approves a pending message | Status `approved`. **Blocked:** Edge Function |
+| P5-17 | Owner hides an approved message | Status `hidden`; still blocks a new post (P5-13). **Blocked:** Edge Function |
+| P5-18 | Status value `rejected` inserted | Rejected by CHECK. Schema-level |
+| P5-19 | Notification list requested by another Owner | Empty or refused. **Blocked:** Edge Function and RLS test |
+| P5-20 | RSVP write during keepsake | Rejected. **Blocked:** Edge Function |
+| P5-21 | Guest Guestbook write while the Invitation is `closed` or `keepsake` | Rejected. **Blocked:** Edge Function |
+| P5-22 | Owner A moderates a message in Owner B's Invitation | Refused by ownership check. **Blocked:** Edge Function |
+| P5-23 | Guest A edits or deletes Guest B's message | Refused. **Blocked:** Edge Function |
+| P5-24 | History row referencing another Invitation's RSVP response | Rejected by composite FK `rsvp_history_response_fk`. Schema-level |
+| P5-25 | RSVP resubmitted with the current value | No history row and no notification. **Blocked:** transaction function |
+| P5-26 | Owner A opens or closes RSVP for Owner B's Invitation (`rsvp_settings`) | Refused. **Blocked:** Edge Function |
+| P5-27 | Guest A reads RSVP history or another Guest's response | Refused, if visibility is decided as private. **Blocked:** Edge Function; visibility is `OPEN QUESTION` |
+| P5-28 | Owner deletes a pending message | Target state not decided (ADR-OQ-07). Not testable until decided |
+| P5-29 | Owner restores a Hidden message | Returns to the state decided by ADR-OQ-07 (`OPEN QUESTION`). Not testable until decided |
 
 ## 10. Acceptance criteria
 
-- All Phase 5 tests pass with results recorded.
-- The RSVP update, history and notification are atomic (P5-07).
+- Schema-level tests (P5-04, P5-06, P5-09, P5-10, P5-11, P5-13, P5-18, P5-24) pass with results recorded, once run against a test database. This document does not run them.
+- Tests marked blocked need an Edge Function, the transaction function, a trigger not yet written, or a decision. They are `NOT IMPLEMENTED` and are not claimed as passing.
+- The RSVP update, history and notification are atomic (P5-07), once the transaction function exists and ADR-OQ-10 is decided.
 - The partial unique index behaves as specified (P5-11, P5-12, P5-13).
-- No `rejected` status exists.
+- No `rejected` status exists (P5-18).
 
 ## 11. Rollback and recovery
 
@@ -181,5 +211,8 @@ Pinning: an Owner may pin several messages. Limits and pin eligibility are `OPEN
 | Owner delete state unclear | Decide ADR-OQ-07 first |
 | Guest privacy of RSVP data | Decide visibility (`OPEN QUESTION`) |
 | Partial index semantics confused with hidden status | Covered by P5-13 |
+| Retry creates a second RSVP change or notification | Conditional update and dedupe key (P5-08, P5-25) |
+| RSVP open default unknown | `OPEN QUESTION` (section 2); `rsvp_settings` |
+| Guestbook writes allowed in keepsake by mistake | Rule in section 5 (`CONFIRMED`); P5-21 |
 
-Dependencies: Phase 3; decisions ADR-OQ-07, ADR-OQ-08, ADR-OQ-10.
+Dependencies: Phase 3; decisions ADR-OQ-07, ADR-OQ-08, ADR-OQ-10, and the `rsvp_open` default. The `rsvp_settings` table is a new Phase 5 table, so the database document must list it.

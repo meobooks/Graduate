@@ -6,7 +6,7 @@ Related: [MIGRATION_PLAN_V1.0.md](../migrations/MIGRATION_PLAN_V1.0.md) · [SECU
 
 ## 1. Overview
 
-The model has 16 tables. Each table is introduced in the phase that creates it (see [the migration plan](../migrations/MIGRATION_PLAN_V1.0.md#phase-table)).
+The model has 17 tables. Table 17 (`rsvp_settings`) was added for the Phase 5 RSVP switch. Each table is introduced in the phase that creates it (see [the migration plan](../migrations/MIGRATION_PLAN_V1.0.md#phase-table)).
 
 | # | Table | Phase | Purpose |
 |---|---|---|---|
@@ -26,6 +26,7 @@ The model has 16 tables. Each table is introduced in the phase that creates it (
 | 14 | `shared_memory_media` | 6 | Files in a submission |
 | 15 | `invitation_assets` | 2 | Uploaded asset metadata |
 | 16 | `notifications` | 5 | Owner notifications |
+| 17 | `rsvp_settings` | 5 | RSVP open switch per Invitation |
 
 ## 2. Entity relationships
 
@@ -45,6 +46,7 @@ erDiagram
     RSVP_RESPONSES ||--o{ RSVP_HISTORY : logs
     GUESTS ||--o| GUESTBOOK_MESSAGES : writes
     INVITATIONS ||--o{ SHARED_MEMORY_SUBMISSIONS : receives
+    INVITATIONS ||--o| RSVP_SETTINGS : controls
     SHARED_MEMORY_SUBMISSIONS ||--o{ SHARED_MEMORY_MEDIA : contains
     OWNERS ||--o{ NOTIFICATIONS : receives
 ```
@@ -219,6 +221,7 @@ Constraints `DRAFT`:
 - `UNIQUE (album_id, sort_order) DEFERRABLE INITIALLY DEFERRED`, so that a reorder can run in one transaction.
 - `CHECK (media_type <> 'video' OR processing_status <> 'ready' OR duration_ms IS NOT NULL)`.
 - The cover must be an image, ready and not deleted. This is validated in the transaction that sets the cover (Phase 4).
+- Rows are never hard-deleted. The cover and progress FKs use the default `NO ACTION`, so deletion is status-based (section 5). `DRAFT`
 
 ### 3.10 `guest_album_progress` (Phase 4)
 
@@ -249,6 +252,16 @@ Constraints `DRAFT`:
 - `UNIQUE (invitation_id, id)` and `UNIQUE (id, guest_id)`, used by history.
 - `FOREIGN KEY (invitation_id, guest_id) REFERENCES guests (invitation_id, id)`.
 
+### 3.11a `rsvp_settings` (Phase 5)
+
+| Column | Type | Notes |
+|---|---|---|
+| `invitation_id` | `uuid` PK, FK `invitations(id)` | One row per Invitation |
+| `rsvp_open` | `boolean` NOT NULL | Owner open and close switch. Default and row creation time are `OPEN QUESTION` |
+| `updated_at` | `timestamptz` NOT NULL | |
+
+RSVP writes require `rsvp_open = true` and an Invitation in `published` (PRODUCT_SPEC sections 4 and 7). The switch does not replace the lifecycle check. The table is in Phase 5 and not Phase 1, as the Phase 5 brief requires. `DRAFT`
+
 ### 3.12 `rsvp_history` (Phase 5)
 
 | Column | Type | Notes |
@@ -261,6 +274,7 @@ Constraints `DRAFT`:
 - `FOREIGN KEY (invitation_id, rsvp_response_id) REFERENCES rsvp_responses (invitation_id, id)`.
 - `FOREIGN KEY (rsvp_response_id, guest_id) REFERENCES rsvp_responses (id, guest_id)`. This proves the Guest matches the response.
 - Append-only: a trigger rejects `UPDATE` and `DELETE`.
+- Whether the first response writes a history row (with `previous_response` NULL) is `OPEN QUESTION`.
 
 ### 3.13 `guestbook_messages` (Phase 5)
 
@@ -414,6 +428,10 @@ WHERE id = $1
 
 When the current media is deleted, the server selects the nearest valid media in the same Album and Invitation, where valid means `processing_status = 'ready'` and not deleted. Distance is measured by `sort_order`. On a tie, the media after the deleted one wins. If none exists, `current_media_id` is set to NULL and `video_position_ms` to 0. `CONFIRMED` rule; `DRAFT` implementation.
 
+- "Not deleted" is read as `deletion_status = 'none'`, so `pending`, `failed` and `completed` rows are never selected (`DRAFT`, to confirm).
+- The fallback runs in the same transaction as the step 1 change in section 5, as ADR-006 requires.
+- `video_position_ms` after a fallback to a different non-null media is `OPEN QUESTION`.
+
 ## 8. Timestamps and identifiers
 
 - Primary keys are `uuid`.
@@ -430,3 +448,9 @@ When the current media is deleted, the server selects the nearest valid media in
 | Upload size, count, MIME and duration limits | `OPEN QUESTION` |
 | Shared Memories page layout rules | `OPEN QUESTION` |
 | Withdrawn and Deleted shared-memory statuses | `PROPOSED` |
+| RSVP default open state and `rsvp_settings` row creation | `OPEN QUESTION` |
+| Whether the first RSVP response writes a history row | `OPEN QUESTION` |
+| Cover media deleted: what `cover_media_id` becomes | `OPEN QUESTION` |
+| Reorder: whether deleted rows are renumbered | `OPEN QUESTION` |
+| `video_position_ms` after fallback to another video | `OPEN QUESTION` |
+| Guestbook: Owner hide of a pending message; restore of a Deleted message | `OPEN QUESTION` |
