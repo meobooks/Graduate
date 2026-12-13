@@ -25,6 +25,12 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'sign-in',
+            lazy: async () => ({
+              Component: (await import('../owner/pages/OwnerSignInPage.tsx')).OwnerSignInPage,
+            }),
+          },
+          {
             path: 'invitations',
             lazy: async () => ({
               Component: (await import('../owner/pages/InvitationsPage.tsx')).InvitationsPage,
