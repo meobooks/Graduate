@@ -142,7 +142,7 @@ Related: [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md) · [DA
 - **Consequences:**
   - Guest identity is the pair of name and password within one Invitation, so duplicate names are allowed only when the passwords differ.
   - The "same name and same password" check must run in an Edge Function that verifies against the existing Guests with that name. A database unique index cannot check it, because password hashes are salted and cannot be compared directly.
-  - Not decided by this ADR, and still `OPEN QUESTION`: whether a deleted Guest's name can be reused (ADR-OQ-01); session storage in memory or HttpOnly cookie (ADR-OQ-03); name normalization rules (ADR-OQ-06); lockout threshold (ADR-OQ-13); the Guest password hashing algorithm (ADR-P01, still `PROPOSED`).
+  - Not decided by this ADR, and still `OPEN QUESTION`: whether a deleted Guest's name can be reused (ADR-OQ-01); session storage in memory or HttpOnly cookie (ADR-OQ-03); name normalization rules (ADR-OQ-06); lockout threshold (ADR-OQ-13); the Deno compatibility check for the Guest password hashing algorithm, Argon2id (ADR-P01, confirmed by the Owner).
 - **Related documents:** [ADR-001](#adr-001-guest-authentication-uses-edge-functions), [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md), [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md)
 
 ## Proposed decisions (not confirmed)
