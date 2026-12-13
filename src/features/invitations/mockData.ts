@@ -41,6 +41,20 @@ export async function fetchInvitations(): Promise<Invitation[]> {
       eventTimezone: 'Asia/Ho_Chi_Minh',
     },
     {
+      id: 'demo-guest-own',
+      title: 'Thiệp có lời chúc của tôi (mẫu)',
+      status: 'published',
+      eventDate: daysFromNow(14),
+      eventTimezone: 'Asia/Ho_Chi_Minh',
+    },
+    {
+      id: 'demo-draft',
+      title: 'Thiệp nháp (mẫu)',
+      status: 'draft',
+      eventDate: daysFromNow(60),
+      eventTimezone: 'Asia/Ho_Chi_Minh',
+    },
+    {
       id: 'demo-closed',
       title: 'Thiệp đã đóng (mẫu)',
       status: 'closed',

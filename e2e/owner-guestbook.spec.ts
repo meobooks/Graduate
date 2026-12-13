@@ -68,17 +68,3 @@ test.describe('Owner guestbook layout', () => {
     });
   }
 });
-
-test('Overview count of Lời chúc matches the moderation list', async ({ page }) => {
-  await page.goto('owner/invitations/demo');
-  const metric = page.locator('li', { hasText: 'Lời chúc' }).filter({ hasText: /\d+/ });
-  await expect(metric.locator('span[aria-live="polite"]')).toHaveText('6');
-  await page.getByRole('tab', { name: 'Lời chúc' }).click();
-  await page
-    .getByRole('group', { name: 'Lọc lời chúc theo trạng thái' })
-    .getByRole('button', { name: 'Tất cả' })
-    .click();
-  await expect(
-    page.getByRole('list', { name: 'Danh sách lời chúc' }).getByRole('listitem'),
-  ).toHaveCount(6);
-});

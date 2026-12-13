@@ -96,7 +96,7 @@ describe('GuestbookSection', () => {
   });
 
   it('an approved own message is locked: no edit, delete or new message', async () => {
-    renderSection('mau-thac-si');
+    renderSection('demo-guest-own');
     expect(
       await screen.findByText('Lời chúc của bạn đã được duyệt nên không thể chỉnh sửa hoặc xóa.'),
     ).toBeTruthy();

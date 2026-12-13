@@ -15,29 +15,27 @@ test('published invitation shows the countdown and login link', async ({ page })
 });
 
 test('draft invitation shows no event content to the Guest', async ({ page }) => {
-  await page.goto('i/mau-kinh-te');
+  await page.goto('i/demo-draft');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Thiệp mời chưa sẵn sàng' }),
   ).toBeVisible();
-  await expect(page.getByText('Tốt nghiệp Đại học Kinh tế (mẫu)')).toHaveCount(0);
+  await expect(page.getByText('Thiệp nháp (mẫu)')).toHaveCount(0);
   await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Đăng nhập khách mời' })).toHaveCount(0);
 });
 
 test('keepsake invitation keeps the title but disables the countdown', async ({ page }) => {
-  await page.goto('i/mau-khoa-2026');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Lễ tốt nghiệp Khóa 2026 (mẫu)' }),
-  ).toBeVisible();
+  await page.goto('i/demo-keepsake');
+  await expect(page.getByRole('heading', { level: 1, name: 'Thiệp lưu niệm (mẫu)' })).toBeVisible();
   await expect(page.getByRole('note')).toContainText('lưu niệm');
   await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Đăng nhập khách mời' })).toBeVisible();
 });
 
 test('closed invitation shows a closed notice and hides the title', async ({ page }) => {
-  await page.goto('i/mau-chia-tay');
+  await page.goto('i/demo-closed');
   await expect(page.getByRole('heading', { level: 1, name: 'Thiệp mời đã đóng' })).toBeVisible();
-  await expect(page.getByText('Buổi chia tay lớp 12A (mẫu)')).toHaveCount(0);
+  await expect(page.getByText('Thiệp đã đóng (mẫu)')).toHaveCount(0);
   await expect(page.getByRole('timer')).toHaveCount(0);
 });
 
@@ -57,7 +55,7 @@ test('login prototype validates fields and shows a mock result', async ({ page }
 });
 
 test('login is replaced by a notice for closed and draft invitations', async ({ page }) => {
-  for (const path of ['i/mau-chia-tay/login', 'i/mau-kinh-te/login']) {
+  for (const path of ['i/demo-closed/login', 'i/demo-draft/login']) {
     await page.goto(path);
     await expect(page.getByRole('note')).toBeVisible();
     await expect(page.getByLabel(/Mật khẩu/)).toHaveCount(0);
@@ -65,7 +63,7 @@ test('login is replaced by a notice for closed and draft invitations', async ({ 
 });
 
 test.describe('guest pages on phone and desktop widths', () => {
-  for (const path of ['i/demo', 'i/mau-khoa-2026', 'i/mau-chia-tay', 'i/demo/login']) {
+  for (const path of ['i/demo', 'i/demo-keepsake', 'i/demo-closed', 'i/demo/login']) {
     test(`${path} has no horizontal overflow at 390px`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(path);

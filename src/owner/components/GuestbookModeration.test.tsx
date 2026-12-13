@@ -47,7 +47,7 @@ describe('GuestbookModeration', () => {
   });
 
   it('hiding an approved message shows the restore note as an open question', async () => {
-    renderModeration('mau-thac-si');
+    renderModeration('demo-guest-own');
     fireEvent.click(await screen.findByRole('button', { name: /Tất cả/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ẩn lời chúc của Khách mời A' }));
     expect(await screen.findByText(/Đã ẩn lời chúc của Khách mời A/)).toBeTruthy();
@@ -59,7 +59,7 @@ describe('GuestbookModeration', () => {
   });
 
   it('shows an error when moderation fails and changes nothing', async () => {
-    renderModeration('mau-thac-si', true);
+    renderModeration('demo-guest-own', true);
     fireEvent.click(await screen.findByRole('button', { name: /Tất cả/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ẩn lời chúc của Bạn' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
@@ -71,7 +71,7 @@ describe('GuestbookModeration', () => {
   });
 
   it('shows the empty state of a filter with no matching messages', async () => {
-    renderModeration('mau-thac-si');
+    renderModeration('demo-guest-own');
     fireEvent.click(await screen.findByRole('button', { name: /Chờ duyệt/ }));
     expect(await screen.findByText('Không có lời chúc nào ở trạng thái này.')).toBeTruthy();
   });

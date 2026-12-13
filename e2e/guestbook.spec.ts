@@ -43,7 +43,7 @@ test('a failed save shows an error and keeps the text for retry', async ({ page 
 });
 
 test('an approved own message cannot be edited or deleted', async ({ page }) => {
-  await page.goto('i/mau-thac-si');
+  await page.goto('i/demo-guest-own');
   await expect(
     page.getByText('Lời chúc của bạn đã được duyệt nên không thể chỉnh sửa hoặc xóa.'),
   ).toBeVisible();
@@ -52,7 +52,7 @@ test('an approved own message cannot be edited or deleted', async ({ page }) => 
 });
 
 test('Guestbook is not offered for keepsake, closed or draft invitations', async ({ page }) => {
-  for (const path of ['i/mau-khoa-2026', 'i/mau-chia-tay', 'i/mau-kinh-te']) {
+  for (const path of ['i/demo-keepsake', 'i/demo-closed', 'i/demo-draft']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Lời chúc' })).toHaveCount(0);

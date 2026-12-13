@@ -1,19 +1,24 @@
 import { Tabs } from 'radix-ui';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useInvitation } from '../../features/invitations/queries.ts';
 import { statusLabels } from '../../features/invitations/schema.ts';
 import { Card } from '../../shared/components/Card.tsx';
 import { LoadError, Loading } from '../../shared/components/PageState.tsx';
+import { GuestbookModeration } from '../components/GuestbookModeration.tsx';
 
 const sections = [
   { value: 'overview', label: 'Tổng quan' },
   { value: 'content', label: 'Nội dung' },
   { value: 'guests', label: 'Khách mời' },
+  { value: 'guestbook', label: 'Lời chúc' },
 ];
 
 export function InvitationPage() {
   const { invitationId } = useParams();
+  const [params] = useSearchParams();
   const { data, isPending, isError } = useInvitation(invitationId);
+  // Prototype only: ?mock=moderation-error makes the mock moderation fail.
+  const simulateModerationError = params.get('mock') === 'moderation-error';
 
   if (isPending) return <Loading />;
   if (isError) return <LoadError />;
@@ -22,6 +27,9 @@ export function InvitationPage() {
   return (
     <>
       <h1 className="font-display text-title font-bold">{data.title}</h1>
+      <Link to={`/i/${data.id}`} className="font-semibold text-accent underline">
+        Xem trước ở góc nhìn khách mời
+      </Link>
       <Tabs.Root defaultValue="overview">
         <Tabs.List aria-label="Quản lý thiệp mời" className="mb-4 flex gap-1">
           {sections.map((section) => (
@@ -49,13 +57,20 @@ export function InvitationPage() {
         <Tabs.Content value="content">
           <Card>
             <p>Trình chỉnh sửa nội dung đầy đủ sẽ được xây dựng ở giai đoạn sau.</p>
-            <Link to="edit" relative="path" className="mt-3 inline-block font-semibold text-accent underline">
+            <Link
+              to="edit"
+              relative="path"
+              className="mt-3 inline-block font-semibold text-accent underline"
+            >
               Xem bản xem trước trang soạn nội dung
             </Link>
           </Card>
         </Tabs.Content>
         <Tabs.Content value="guests">
           <Card>Quản lý khách mời sẽ được xây dựng ở giai đoạn sau.</Card>
+        </Tabs.Content>
+        <Tabs.Content value="guestbook">
+          <GuestbookModeration invitationId={data.id} simulateError={simulateModerationError} />
         </Tabs.Content>
       </Tabs.Root>
     </>

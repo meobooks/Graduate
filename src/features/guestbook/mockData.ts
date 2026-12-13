@@ -51,7 +51,7 @@ function seedMessages(): GuestbookMessage[] {
       'Chúc bạn có một ngày lễ thật vui và nhiều kỷ niệm đẹp. (mẫu)',
       'Hẹn gặp lại bạn ở buổi lễ nhé! (mẫu)',
     ]),
-    ...others('mau-thac-si', ['Chúc mừng thành tích của bạn! (mẫu)']),
+    ...others('demo-guest-own', ['Chúc mừng thành tích của bạn! (mẫu)']),
     // Messages waiting for Owner moderation (mock). They are not approved, so Guests do not see them.
     {
       id: 'demo-pending-1',
@@ -84,8 +84,8 @@ function seedMessages(): GuestbookMessage[] {
       updatedAt: at(3),
     },
     {
-      id: 'mau-thac-si-own-approved',
-      invitationId: 'mau-thac-si',
+      id: 'demo-guest-own-approved',
+      invitationId: 'demo-guest-own',
       authorName: 'Bạn',
       isOwn: true,
       body: 'Cảm ơn mọi người đã đồng hành cùng mình! (mẫu)',

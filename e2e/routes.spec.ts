@@ -5,7 +5,8 @@ const base = process.env.VITE_BASE_PATH ?? '/';
 // The guest invitation starts with an "open the card" cover; open it once per browser session.
 async function openGate(page: Page) {
   const open = page.getByRole('button', { name: 'Mở thiệp' });
-  if (await open.isVisible()) await open.click();
+  // The button pulses continuously, so Playwright never sees it as stable; force the click.
+  if (await open.isVisible()) await open.click({ force: true });
 }
 
 const routes = [

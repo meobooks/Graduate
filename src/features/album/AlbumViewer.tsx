@@ -158,9 +158,9 @@ export function AlbumViewer({ album }: { album: Album }) {
   return (
     <section aria-labelledby="album-heading" className="space-y-5">
       <header className="space-y-1 text-center">
-        <h1 id="album-heading" className="font-display text-2xl font-bold text-accent">
+        <h2 id="album-heading" className="font-display text-2xl font-bold text-accent">
           {album.title}
-        </h1>
+        </h2>
         <p className="text-sm text-muted">{album.introduction}</p>
       </header>
 

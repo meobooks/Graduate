@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Guest opens the Album from the invitation page and moves through media', async ({ page }) => {
   await page.goto('i/demo');
-  await page.getByRole('link', { name: 'Mở Album kỷ niệm' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Album kỷ niệm (mẫu)' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Album kỷ niệm (mẫu)' })).toBeVisible();
   await expect(page.getByText('1 / 7')).toBeVisible();
 
   await page.getByRole('button', { name: 'Ảnh sau' }).click();
@@ -46,10 +45,12 @@ test('progress survives a reload for the same Guest and Invitation', async ({ pa
 });
 
 test('the Album is not offered for other invitations or in keepsake', async ({ page }) => {
-  await page.goto('i/mau-thac-si/album');
-  await expect(page.getByText('Thiệp mời này chưa có Album.')).toBeVisible();
+  await page.goto('i/demo-draft/album');
+  await expect(
+    page.getByText('Thiệp mời này chưa mở cho khách mời nên Album chưa hiển thị.'),
+  ).toBeVisible();
 
-  await page.goto('i/mau-khoa-2026/album');
+  await page.goto('i/demo-keepsake/album');
   await expect(page.getByText('Album chưa hiển thị ở trạng thái lưu niệm.')).toBeVisible();
 });
 

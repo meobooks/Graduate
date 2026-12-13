@@ -40,7 +40,7 @@ test('a failed submission shows an error the Guest can retry', async ({ page }) 
 });
 
 test('RSVP is not offered for keepsake, closed or draft invitations', async ({ page }) => {
-  for (const path of ['i/mau-khoa-2026', 'i/mau-chia-tay', 'i/mau-kinh-te']) {
+  for (const path of ['i/demo-keepsake', 'i/demo-closed', 'i/demo-draft']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('radio')).toHaveCount(0);

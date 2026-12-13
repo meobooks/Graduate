@@ -26,30 +26,30 @@ describe('Guest invitation page by status', () => {
   });
 
   it('draft hides the title, countdown and login link', async () => {
-    renderPath('/i/mau-kinh-te');
+    renderPath('/i/demo-draft');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Thiệp mời chưa sẵn sàng' }),
     ).toBeTruthy();
-    expect(screen.queryByText('Tốt nghiệp Đại học Kinh tế (mẫu)')).toBeNull();
+    expect(screen.queryByText('Thiệp nháp (mẫu)')).toBeNull();
     expect(screen.queryByRole('timer')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Đăng nhập khách mời' })).toBeNull();
   });
 
   it('keepsake shows the title and notice, without countdown', async () => {
-    renderPath('/i/mau-khoa-2026');
+    renderPath('/i/demo-keepsake');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Lễ tốt nghiệp Khóa 2026 (mẫu)' }),
+      await screen.findByRole('heading', { level: 1, name: 'Thiệp lưu niệm (mẫu)' }),
     ).toBeTruthy();
     expect(screen.getByRole('note').textContent).toContain('lưu niệm');
     expect(screen.queryByRole('timer')).toBeNull();
   });
 
   it('closed shows a closed notice and never the event title', async () => {
-    renderPath('/i/mau-chia-tay');
+    renderPath('/i/demo-closed');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Thiệp mời đã đóng' }),
     ).toBeTruthy();
-    expect(screen.queryByText('Buổi chia tay lớp 12A (mẫu)')).toBeNull();
+    expect(screen.queryByText('Thiệp đã đóng (mẫu)')).toBeNull();
     expect(screen.queryByRole('timer')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Đăng nhập khách mời' })).toBeNull();
   });
@@ -79,13 +79,13 @@ describe('Guest login prototype', () => {
   });
 
   it('shows a notice instead of the form for a closed invitation', async () => {
-    renderPath('/i/mau-chia-tay/login');
+    renderPath('/i/demo-closed/login');
     expect(await screen.findByRole('note')).toBeTruthy();
     expect(screen.queryByLabelText(/Mật khẩu/)).toBeNull();
   });
 
   it('does not offer the form for a draft invitation', async () => {
-    renderPath('/i/mau-kinh-te/login');
+    renderPath('/i/demo-draft/login');
     expect(await screen.findByRole('note')).toBeTruthy();
     expect(screen.queryByLabelText(/Mật khẩu/)).toBeNull();
   });
