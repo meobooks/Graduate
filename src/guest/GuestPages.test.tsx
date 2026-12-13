@@ -60,7 +60,7 @@ describe('Guest login prototype', () => {
 
   it('asks for both fields before doing anything', async () => {
     renderPath('/i/demo/login');
-    fireEvent.click(await screen.findByRole('button', { name: 'Đăng nhập' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở thiệp' }));
     expect(screen.getByText('Vui lòng nhập tên đăng nhập.')).toBeTruthy();
     expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
@@ -72,7 +72,7 @@ describe('Guest login prototype', () => {
     const password = screen.getByLabelText(/Mật khẩu/) as HTMLInputElement;
     fireEvent.change(name, { target: { value: 'khach-mau' } });
     fireEvent.change(password, { target: { value: 'mat-khau-mau' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở thiệp' }));
 
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('tương tác mẫu'));
     expect(password.value).toBe('');

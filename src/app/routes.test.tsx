@@ -23,7 +23,7 @@ describe('routes', () => {
     ['/owner/invitations/demo', 'Lễ tốt nghiệp (mẫu)'],
     ['/owner/invitations/missing', 'Không tìm thấy thiệp mời'],
     ['/i/demo', 'Lễ tốt nghiệp (mẫu)'],
-    ['/i/demo/login', 'Đăng nhập khách mời'],
+    ['/i/demo/login', 'Bạn có thiệp mời'],
     ['/i/missing', 'Không tìm thấy thiệp mời'],
     ['/nowhere', 'Không tìm thấy trang'],
   ])('%s shows "%s"', async (path, heading) => {

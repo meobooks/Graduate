@@ -52,12 +52,12 @@ export function GuestLoginPage() {
     <>
       <Card className="taped">
         <h1 className="font-display text-center text-title font-bold text-accent">
-          Đăng nhập khách mời
+          Bạn có thiệp mời
         </h1>
         {view.canLogin ? (
           <>
             <p id="login-note" className="mt-2 text-center text-sm text-muted">
-              Bản xem trước: đăng nhập chỉ là tương tác mẫu, không kiểm tra tài khoản thật.
+              Nhập tên và mật khẩu mà chủ thiệp đã gửi cho bạn.
             </p>
             <form aria-describedby="login-note" noValidate onSubmit={handleSubmit}>
               <div className="mt-5 space-y-4">
@@ -96,7 +96,7 @@ export function GuestLoginPage() {
                   type="submit"
                   className="w-full rounded-full bg-accent px-4 py-3 font-bold text-white"
                 >
-                  Đăng nhập
+                  Mở thiệp
                 </button>
               </div>
             </form>
@@ -112,6 +112,9 @@ export function GuestLoginPage() {
           </p>
         )}
       </Card>
+      {view.canLogin && (
+        <p className="text-center text-sm text-muted">Chưa có tài khoản? Hãy nhắn chủ thiệp.</p>
+      )}
       <p className="text-center">
         <Link to=".." relative="path" className="font-semibold text-accent underline">
           Quay lại thiệp mời

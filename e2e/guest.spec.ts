@@ -41,15 +41,15 @@ test('closed invitation shows a closed notice and hides the title', async ({ pag
 
 test('login prototype validates fields and shows a mock result', async ({ page }) => {
   await page.goto('i/demo/login');
-  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập khách mời' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bạn có thiệp mời' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Mở thiệp' }).click();
   await expect(page.getByText('Vui lòng nhập tên đăng nhập.')).toBeVisible();
   await expect(page.getByText('Vui lòng nhập mật khẩu.')).toBeVisible();
 
   await page.getByLabel(/Tên đăng nhập/).fill('khach-mau');
   await page.getByLabel(/Mật khẩu/).fill('mat-khau-mau');
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Mở thiệp' }).click();
   await expect(page.getByRole('status')).toContainText('tương tác mẫu');
   await expect(page.getByLabel(/Mật khẩu/)).toHaveValue('');
 });

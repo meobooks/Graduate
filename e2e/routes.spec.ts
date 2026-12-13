@@ -15,7 +15,7 @@ const routes = [
   { name: 'owner-invitations', path: 'owner/invitations', heading: 'Thiệp mời' },
   { name: 'owner-invitation', path: 'owner/invitations/demo', heading: 'Lễ tốt nghiệp (mẫu)' },
   { name: 'guest-invitation', path: 'i/demo', heading: 'Lễ tốt nghiệp (mẫu)' },
-  { name: 'guest-login', path: 'i/demo/login', heading: 'Đăng nhập khách mời' },
+  { name: 'guest-login', path: 'i/demo/login', heading: 'Bạn có thiệp mời' },
 ];
 
 for (const route of routes) {
@@ -64,7 +64,7 @@ test('in-app navigation stays under the base path', async ({ page }) => {
   await openGate(page);
 
   await page.getByRole('link', { name: 'Đăng nhập khách mời' }).click();
-  await heading('Đăng nhập khách mời').toBeVisible();
+  await heading('Bạn có thiệp mời').toBeVisible();
   await atPath('i/demo/login');
 
   await page.getByRole('link', { name: 'Quay lại thiệp mời' }).click();
