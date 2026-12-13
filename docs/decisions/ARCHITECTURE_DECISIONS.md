@@ -151,7 +151,7 @@ These are design proposals. Each stays `PROPOSED` until the Owner confirms it an
 
 | ID | Proposal | Status |
 |---|---|---|
-| ADR-P01 | Use Argon2id for Guest passwords, subject to Deno compatibility verification | `CONFIRMED` (Owner, 2026-12-13). The Deno compatibility check is still pending and must be done before the Edge Function ships |
+| ADR-P01 | Use Argon2id for Guest passwords, subject to Deno compatibility verification | `CONFIRMED` (Owner, 2026-12-13). Deno check passed locally with Deno 2.9.9 and `npm:hash-wasm@4.13.0` (hash and verify, correct and wrong password). Still to verify on the Supabase Edge Runtime (memory and CPU limits) before the Edge Function ships |
 | ADR-P02 | Use three private Storage buckets: `graduate-media`, `shared-memories`, `invitation-assets` | `PROPOSED` |
 | ADR-P03 | Use a two-phase, retryable deletion for database records and Storage files | `DRAFT` (design rule from the brief; mechanism to confirm) |
 | ADR-P04 | Use `draft_revision` optimistic concurrency for Draft saves and Publish | `DRAFT` |
