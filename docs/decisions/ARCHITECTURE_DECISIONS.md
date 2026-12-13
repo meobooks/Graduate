@@ -151,7 +151,7 @@ These are design proposals. Each stays `PROPOSED` until the Owner confirms it an
 
 | ID | Proposal | Status |
 |---|---|---|
-| ADR-P01 | Use Argon2id for Guest passwords, subject to Deno compatibility verification | `PROPOSED` |
+| ADR-P01 | Use Argon2id for Guest passwords, subject to Deno compatibility verification | `CONFIRMED` (Owner, 2026-12-13). The Deno compatibility check is still pending and must be done before the Edge Function ships |
 | ADR-P02 | Use three private Storage buckets: `graduate-media`, `shared-memories`, `invitation-assets` | `PROPOSED` |
 | ADR-P03 | Use a two-phase, retryable deletion for database records and Storage files | `DRAFT` (design rule from the brief; mechanism to confirm) |
 | ADR-P04 | Use `draft_revision` optimistic concurrency for Draft saves and Publish | `DRAFT` |

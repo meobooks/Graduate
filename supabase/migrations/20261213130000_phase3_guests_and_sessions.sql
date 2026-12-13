@@ -6,8 +6,9 @@
 --   * Guest sessions last 30 days.
 --   * Only the Owner changes a Guest password.
 -- Not decided here (kept out on purpose): normalized_name (ADR-OQ-06), deleted-name reuse
--- (ADR-OQ-01), session storage (ADR-OQ-03), lockout threshold (ADR-OQ-13), and the password hash
--- algorithm (ADR-P01, still PROPOSED). password_hash stores whatever the Edge Function produces.
+-- (ADR-OQ-01), session storage (ADR-OQ-03), and lockout threshold (ADR-OQ-13). The password hash
+-- algorithm, which is Argon2id (ADR-P01, confirmed by the Owner; Deno compatibility still pending).
+-- password_hash stores the Edge Function's Argon2id output.
 -- Guests have no database role. Every Guest request goes through an Edge Function, which uses the
 -- service role. Clients get no direct access, so RLS is on and no policy is granted.
 
