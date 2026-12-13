@@ -1,6 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const base = process.env.VITE_BASE_PATH ?? '/';
+
+// The guest invitation starts with an "open the card" cover; open it once per browser session.
+async function openGate(page: Page) {
+  const open = page.getByRole('button', { name: 'Mở thiệp' });
+  if (await open.isVisible()) await open.click();
+}
 
 const routes = [
   { name: 'home', path: '', heading: 'GRADUATE' },
@@ -54,6 +60,7 @@ test('in-app navigation stays under the base path', async ({ page }) => {
   await page.getByRole('link', { name: 'Thiệp mời dành cho khách' }).click();
   await heading('Lễ tốt nghiệp (mẫu)').toBeVisible();
   await atPath('i/demo');
+  await openGate(page);
 
   await page.getByRole('link', { name: 'Đăng nhập khách mời' }).click();
   await heading('Đăng nhập khách mời').toBeVisible();

@@ -1,5 +1,5 @@
 import { Tabs } from 'radix-ui';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useInvitation } from '../../features/invitations/queries.ts';
 import { statusLabels } from '../../features/invitations/schema.ts';
 import { Card } from '../../shared/components/Card.tsx';
@@ -47,7 +47,12 @@ export function InvitationPage() {
           </Card>
         </Tabs.Content>
         <Tabs.Content value="content">
-          <Card>Trình chỉnh sửa nội dung sẽ được xây dựng ở giai đoạn sau.</Card>
+          <Card>
+            <p>Trình chỉnh sửa nội dung đầy đủ sẽ được xây dựng ở giai đoạn sau.</p>
+            <Link to="edit" relative="path" className="mt-3 inline-block font-semibold text-accent underline">
+              Xem bản xem trước trang soạn nội dung
+            </Link>
+          </Card>
         </Tabs.Content>
         <Tabs.Content value="guests">
           <Card>Quản lý khách mời sẽ được xây dựng ở giai đoạn sau.</Card>

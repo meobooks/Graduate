@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import './guest.css';
 
 /* `inline` makes utilities read the variables of the nearest themed ancestor. */
 @theme inline {

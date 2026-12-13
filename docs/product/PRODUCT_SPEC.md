@@ -204,3 +204,23 @@ Accepted audio formats and size limits: `OPEN QUESTION`.
 ## 15. Out of scope
 
 See the [README](../../README.md#product-boundaries).
+
+## 16. Proposed additions from the Guest and Owner design review
+
+Status: all items below are `PROPOSED` and are **not** confirmed requirements. They exist only as a mock-data prototype in the frontend. The Owner must record a decision in [ARCHITECTURE_DECISIONS.md](../decisions/ARCHITECTURE_DECISIONS.md) before any of them becomes `CONFIRMED`.
+
+| Item | Status |
+|---|---|
+| "Open the card" cover before the Guest invitation page | `PROPOSED` |
+| Graduate name and a quote under the cover photo | `PROPOSED` |
+| Event time, venue name, address, optional end time | `PROPOSED` |
+| Month calendar, Google Maps directions link, "add to calendar" file | `PROPOSED` |
+| Dress-code suggestion | `PROPOSED` |
+| Day schedule (time and activity rows) | `PROPOSED` |
+| Contact details (phone, email, Messenger link) | `PROPOSED` |
+| Background music from an uploaded audio file, with volume and automatic lowering during "A Little Message" | `PROPOSED` |
+| Guestbook and Shared Memories presented together in one flip-book (Album stays a three-media coverflow) | `PROPOSED` |
+| Decorative effects (falling petals, snow, sparkles, fireworks), disabled for reduced-motion users | `PROPOSED` |
+
+Open questions: upload limits and accepted formats for background music (`OPEN QUESTION`); how Guestbook messages and Shared Memories are ordered in the combined book (`OPEN QUESTION`, related to ADR-OQ-09).
+

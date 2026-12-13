@@ -14,6 +14,23 @@ export async function fetchInvitations(): Promise<Invitation[]> {
       status: 'published',
       eventDate: daysFromNow(30),
       eventTimezone: 'Asia/Ho_Chi_Minh',
+      graduateName: 'Tên bạn (mẫu)',
+      quote: 'Câu nói của bạn (mẫu)',
+      eventTime: '10:00',
+      venue: 'Hội trường (mẫu)',
+      address: 'Địa chỉ (mẫu)',
+      dressCode: 'Gợi ý trang phục (mẫu)',
+      schedule: [
+        { time: '08:30', title: 'Đón khách' },
+        { time: '10:00', title: 'Lễ tốt nghiệp' },
+        { time: '11:30', title: 'Chụp ảnh kỷ niệm' },
+        { time: '12:00', title: 'Tiệc nhỏ cùng nhau' },
+      ],
+      contact: {
+        phone: '0900 000 000',
+        email: 'ban@example.com',
+        messenger: 'https://m.me/example',
+      },
     },
     // Lifecycle variants so Guest pages can be checked in each state. Titles avoid the demo's name.
     {

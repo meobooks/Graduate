@@ -31,6 +31,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'invitations/:invitationId/edit',
+            lazy: async () => ({
+              Component: (await import('../owner/pages/InvitationEditPage.tsx'))
+                .InvitationEditPage,
+            }),
+          },
+          {
             path: 'invitations/:invitationId',
             lazy: async () => ({
               Component: (await import('../owner/pages/InvitationPage.tsx')).InvitationPage,

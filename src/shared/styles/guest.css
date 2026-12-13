@@ -1,0 +1,236 @@
+/* Guest invitation effects and the flip-book. Decorative motion is cheap (transform and opacity)
+   and switched off for people who ask for reduced motion. */
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx-petal,
+.fx-snow,
+.fx-star {
+  position: absolute;
+  display: block;
+}
+.fx-petal {
+  left: var(--x);
+  top: -5vh;
+  width: 14px;
+  height: 14px;
+  border-radius: 70% 0 70% 0;
+  background: var(--color-blush-pink);
+  animation: fx-fall var(--dur) linear var(--delay) infinite both;
+}
+.fx-snow {
+  left: var(--x);
+  top: -3vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(184 116 133 / 0.25);
+  animation: fx-snow var(--dur) linear var(--delay) infinite both;
+}
+.fx-star {
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  height: var(--size);
+  background: var(--c);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: fx-twinkle var(--dur) ease-in-out var(--delay) infinite both;
+}
+.fx-burst {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--c) 0 6deg, transparent 6deg 30deg);
+  mask: radial-gradient(circle, transparent 14px, #000 15px, #000 44px, transparent 45px);
+  animation: fx-burst 2.8s ease-out var(--delay) infinite both;
+}
+@keyframes fx-fall {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(40px, 108vh) rotate(280deg);
+    opacity: 0;
+  }
+}
+@keyframes fx-snow {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-16px, 55vh);
+  }
+  100% {
+    transform: translate(8px, 106vh);
+    opacity: 0;
+  }
+}
+@keyframes fx-twinkle {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fx-burst {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* The "open the card" cover. It fades out slowly instead of jumping to the page. */
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  background: linear-gradient(var(--color-baby-pink), var(--color-cream));
+  transition:
+    opacity 1.4s ease,
+    visibility 0s linear 1.4s;
+}
+.gate[data-open='true'] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.gate-inner {
+  transition: transform 1.8s ease;
+}
+.gate[data-open='true'] .gate-inner {
+  transform: scale(1.05);
+}
+.gate-button {
+  animation: gate-pulse 2.4s ease-in-out infinite;
+}
+@keyframes gate-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.font-hand {
+  font-family: 'Mali', cursive;
+}
+
+.washi {
+  background-color: rgb(255 251 252 / 0.9);
+  background-image:
+    linear-gradient(90deg, rgb(245 188 203 / 0.75) 50%, transparent 50%),
+    linear-gradient(rgb(245 188 203 / 0.75) 50%, transparent 50%);
+  background-size: 14px 14px;
+}
+
+/* Flip-book: pages turn around the spine on the left. */
+.flipbook {
+  position: relative;
+  width: min(340px, 100%);
+  height: 500px;
+  margin-inline: auto;
+  perspective: 1800px;
+  touch-action: pan-y;
+}
+.flip-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 6px 20px 20px 6px;
+  box-shadow: 0 14px 32px rgb(153 73 95 / 0.28);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  text-align: left;
+  transition:
+    transform 1.1s cubic-bezier(0.45, 0.05, 0.25, 1),
+    visibility 0s linear 0s;
+}
+.flip-page[data-flipped='true'] {
+  transform: rotateY(-180deg);
+  visibility: hidden;
+  transition-delay: 0s, 1.2s;
+}
+.book-margin {
+  position: absolute;
+  left: 44px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e9a9bb;
+}
+.book-lines {
+  background-image: repeating-linear-gradient(
+    transparent 0 35px,
+    var(--color-blush-pink) 35px 36px
+  );
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal ease-out both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-layer,
+  .fx-burst {
+    display: none;
+  }
+  .gate,
+  .gate-inner,
+  .flip-page {
+    transition: none;
+  }
+  .gate-button,
+  .reveal {
+    animation: none;
+  }
+}

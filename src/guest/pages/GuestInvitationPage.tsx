@@ -4,6 +4,15 @@ import { useInvitation } from '../../features/invitations/queries.ts';
 import { showsCountdown } from '../../features/invitations/schema.ts';
 import { Card } from '../../shared/components/Card.tsx';
 import { LoadError, Loading } from '../../shared/components/PageState.tsx';
+import { AlbumPreview } from '../components/AlbumPreview.tsx';
+import { ContactCard } from '../components/ContactCard.tsx';
+import { EventInfo } from '../components/EventInfo.tsx';
+import { GuestBook } from '../components/GuestBook.tsx';
+import { Hero } from '../components/Hero.tsx';
+import { OpenGate } from '../components/OpenGate.tsx';
+import { RsvpPreview } from '../components/RsvpPreview.tsx';
+import { Schedule } from '../components/Schedule.tsx';
+import { SparkleLayer } from '../components/SparkleLayer.tsx';
 
 export function GuestInvitationPage() {
   const { invitationRef } = useParams();
@@ -17,32 +26,44 @@ export function GuestInvitationPage() {
     );
   }
 
+  const published = data.status === 'published';
+
   return (
     <>
-      <Card className="taped text-center">
-        <p aria-hidden="true" className="text-3xl">
-          🌸
-        </p>
-        <p className="text-sm tracking-widest text-muted uppercase">Trân trọng kính mời</p>
-        <h1 className="font-display mt-2 text-title font-bold text-accent">{data.title}</h1>
-      </Card>
+      {published && <OpenGate invitation={data} />}
+      <SparkleLayer />
+      <Hero invitation={data} />
+
+      {data.status === 'closed' && (
+        <Card className="text-center text-muted">
+          <p role="status">Thiệp mời này đã đóng.</p>
+        </Card>
+      )}
 
       {showsCountdown(data.status) && (
-        <Card>
+        <Card className="reveal">
           <Countdown eventDate={data.eventDate} timeZone={data.eventTimezone} />
         </Card>
       )}
 
-      <Card className="taped text-center text-muted">
-        Album, lời chúc và xác nhận tham dự sẽ xuất hiện ở đây.
-      </Card>
+      {published && (
+        <>
+          <EventInfo invitation={data} />
+          {data.schedule && <Schedule items={data.schedule} />}
+        </>
+      )}
 
-      {data.status === 'published' && (
-        <p className="text-center">
-          <Link to="memories" relative="path" className="font-semibold text-accent underline">
-            Sổ kỷ niệm
-          </Link>
-        </p>
+      {(published || data.status === 'keepsake') && <AlbumPreview />}
+
+      {published && (
+        <>
+          <RsvpPreview />
+          <GuestBook invitation={data} />
+          {data.contact && <ContactCard contact={data.contact} />}
+          <p className="font-display pt-4 text-center text-lg font-extrabold text-accent">
+            Cảm ơn bạn đã là một phần thanh xuân của mình
+          </p>
+        </>
       )}
 
       <p className="text-center">
