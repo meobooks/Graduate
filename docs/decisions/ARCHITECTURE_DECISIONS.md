@@ -129,6 +129,22 @@ Related: [SYSTEM_ARCHITECTURE.md](../architecture/SYSTEM_ARCHITECTURE.md) · [DA
   - Not decided by this ADR, and still `OPEN QUESTION`: upload limits, file size, MIME allowlist and video duration; signed URL lifetime, revocation limitations and outstanding URL behaviour after permission changes; media-processing lifecycle, retry and failure handling; orphan-file cleanup; rejected-file retention; video transcoding and derivative-generation infrastructure; the exact path format and bucket naming; and Guest authentication and session verification details.
 - **Related documents:** [PHASE_6.md](../implementation/PHASE_6.md), [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md), [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md)
 
+### ADR-014: Owner and Guest sign-in methods
+
+- **Status:** `CONFIRMED` (Owner, 2026-12-13)
+- **Context:** Owners manage invitations and content. Guests open an invitation link and must not see any Owner login page or sign-up entry point.
+- **Decision:**
+  1. Owners sign in with email and password through Supabase Auth. Magic Link is not used.
+  2. Guests have no Supabase Auth account. Each Guest has a name and a password set by the Owner for that Guest, under ADR-001.
+  3. Guest names may repeat within the same Invitation. A new or changed Guest password must not match an existing Guest in the same Invitation that has the same name. The Owner receives an error in that case.
+  4. Guest sessions last 30 days. This answers ADR-OQ-02 for the Guest session.
+  5. Only the Owner may change a Guest password. Guests cannot change their own password. This answers ADR-OQ-04.
+- **Consequences:**
+  - Guest identity is the pair of name and password within one Invitation, so duplicate names are allowed only when the passwords differ.
+  - The "same name and same password" check must run in an Edge Function that verifies against the existing Guests with that name. A database unique index cannot check it, because password hashes are salted and cannot be compared directly.
+  - Not decided by this ADR, and still `OPEN QUESTION`: whether a deleted Guest's name can be reused (ADR-OQ-01); session storage in memory or HttpOnly cookie (ADR-OQ-03); name normalization rules (ADR-OQ-06); lockout threshold (ADR-OQ-13); the Guest password hashing algorithm (ADR-P01, still `PROPOSED`).
+- **Related documents:** [ADR-001](#adr-001-guest-authentication-uses-edge-functions), [SECURITY_MODEL.md](../architecture/SECURITY_MODEL.md), [DATABASE_ARCHITECTURE_V1.2.md](../architecture/DATABASE_ARCHITECTURE_V1.2.md)
+
 ## Proposed decisions (not confirmed)
 
 These are design proposals. Each stays `PROPOSED` until the Owner confirms it and it is moved to the confirmed list.
@@ -153,9 +169,9 @@ Each item must be decided by the Owner. Nobody may decide them on the Owner's be
 | ID | Question | Affects | Status |
 |---|---|---|---|
 | ADR-OQ-01 | Can a deleted Guest's name be reused within the same Invitation? | Guests, unique index | `OPEN QUESTION` |
-| ADR-OQ-02 | Guest session duration: 1, 7 or 30 days? | Phase 3 | `OPEN QUESTION` |
+| ADR-OQ-02 | Guest session duration: 1, 7 or 30 days? | Phase 3 | `ANSWERED by Owner (2026-12-13): 30 days, see ADR-014` |
 | ADR-OQ-03 | Session storage: memory or HttpOnly Secure cookie? | Phase 3, client | `OPEN QUESTION` |
-| ADR-OQ-04 | Can the Owner only, or both Owner and Guest, change a Guest password? | Phase 3 | `OPEN QUESTION` |
+| ADR-OQ-04 | Can the Owner only, or both Owner and Guest, change a Guest password? | Phase 3 | `ANSWERED by Owner (2026-12-13): Owner only, see ADR-014` |
 | ADR-OQ-05 | Upload limits: file count, size, video duration, MIME allowlist | Phases 4, 6 | `OPEN QUESTION` |
 | ADR-OQ-06 | Guest name normalization rules, including Vietnamese diacritics | Guests | `OPEN QUESTION` |
 | ADR-OQ-07 | Guestbook: state after Owner delete, and state a Hidden message returns to | Phase 5 | `OPEN QUESTION` |
