@@ -5,6 +5,7 @@ import { statusLabels } from '../../features/invitations/schema.ts';
 import { Card } from '../../shared/components/Card.tsx';
 import { LoadError, Loading } from '../../shared/components/PageState.tsx';
 import { GuestbookModeration } from '../components/GuestbookModeration.tsx';
+import { GuestsManager } from '../components/GuestsManager.tsx';
 
 const sections = [
   { value: 'overview', label: 'Tổng quan' },
@@ -19,6 +20,7 @@ export function InvitationPage() {
   const { data, isPending, isError } = useInvitation(invitationId);
   // Prototype only: ?mock=moderation-error makes the mock moderation fail.
   const simulateModerationError = params.get('mock') === 'moderation-error';
+  const simulateGuestError = params.get('mock') === 'guest-error';
 
   if (isPending) return <Loading />;
   if (isError) return <LoadError />;
@@ -67,7 +69,7 @@ export function InvitationPage() {
           </Card>
         </Tabs.Content>
         <Tabs.Content value="guests">
-          <Card>Quản lý khách mời sẽ được xây dựng ở giai đoạn sau.</Card>
+          <GuestsManager invitationId={data.id} simulateError={simulateGuestError} />
         </Tabs.Content>
         <Tabs.Content value="guestbook">
           <GuestbookModeration invitationId={data.id} simulateError={simulateModerationError} />
