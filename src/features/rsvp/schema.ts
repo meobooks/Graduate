@@ -6,9 +6,9 @@ export const rsvpChoiceSchema = z.enum(rsvpChoices);
 export type RsvpChoice = z.infer<typeof rsvpChoiceSchema>;
 
 export const rsvpLabels: Record<RsvpChoice, string> = {
-  attending: 'Tham dự',
-  not_attending: 'Không tham dự',
-  maybe: 'Chưa chắc chắn',
+  attending: 'Mình sẽ đến',
+  not_attending: 'Mình không đến được',
+  maybe: 'Mình chưa chắc',
 };
 
 export const rsvpResponseSchema = z.object({

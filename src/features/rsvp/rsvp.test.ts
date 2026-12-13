@@ -6,9 +6,9 @@ describe('rsvp schema', () => {
   it('has exactly the three options from the product spec', () => {
     expect([...rsvpChoices]).toEqual(['attending', 'not_attending', 'maybe']);
     expect(rsvpLabels).toEqual({
-      attending: 'Tham dự',
-      not_attending: 'Không tham dự',
-      maybe: 'Chưa chắc chắn',
+      attending: 'Mình sẽ đến',
+      not_attending: 'Mình không đến được',
+      maybe: 'Mình chưa chắc',
     });
   });
 

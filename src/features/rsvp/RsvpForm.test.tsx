@@ -32,7 +32,7 @@ describe('RsvpForm', () => {
     );
   });
 
-  it.each(['Tham dự', 'Không tham dự', 'Chưa chắc chắn'])(
+  it.each(['Mình sẽ đến', 'Mình không đến được', 'Mình chưa chắc'])(
     'saves the "%s" choice and shows it as the current response',
     async (label) => {
       renderForm(`form-${label}`);
@@ -46,23 +46,23 @@ describe('RsvpForm', () => {
 
   it('lets the Guest change the response and then shows the new choice', async () => {
     renderForm('form-change');
-    await screen.findByRole('radio', { name: 'Tham dự' });
-    choose('Tham dự');
+    await screen.findByRole('radio', { name: 'Mình sẽ đến' });
+    choose('Mình sẽ đến');
     submit();
     await screen.findByText(/Đã lưu phản hồi:/);
 
-    choose('Không tham dự');
+    choose('Mình không đến được');
     expect(screen.getByRole('button', { name: 'Cập nhật phản hồi' })).toBeTruthy();
     submit();
     await waitFor(() =>
-      expect(screen.getByText('Không tham dự', { selector: 'strong' })).toBeTruthy(),
+      expect(screen.getByText('Mình không đến được', { selector: 'strong' })).toBeTruthy(),
     );
   });
 
   it('shows a loading state while the submission is in progress', async () => {
     renderForm('form-loading');
-    await screen.findByRole('radio', { name: 'Chưa chắc chắn' });
-    choose('Chưa chắc chắn');
+    await screen.findByRole('radio', { name: 'Mình chưa chắc' });
+    choose('Mình chưa chắc');
     submit();
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Đang gửi…' }).hasAttribute('disabled')).toBe(true);
@@ -70,11 +70,13 @@ describe('RsvpForm', () => {
 
   it('shows an error when the submission fails, then succeeds on retry', async () => {
     const { rerenderWith } = renderForm('form-error', true);
-    await screen.findByRole('radio', { name: 'Tham dự' });
-    choose('Tham dự');
+    await screen.findByRole('radio', { name: 'Mình sẽ đến' });
+    choose('Mình sẽ đến');
     submit();
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect((screen.getByRole('radio', { name: 'Tham dự' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: 'Mình sẽ đến' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
 
     rerenderWith(false);
     submit();
